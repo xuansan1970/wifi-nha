@@ -320,7 +320,7 @@ function vHome() {
     ${kpi(I.clock, "Hẹn giờ", S.d.rules.filter((r) => r.enabled).length, "lịch đang bật", "var(--f2)")}
   </div></div>
   <div class="d-8">${netHero()}</div><div class="d-8">${sceneKeys()}</div><div class="d-4 d-tall">${timerCard()}</div>
-  ${dashPair(appBlockCard(), `<div class="d-stack">${wifiHomeCard()}${blockedCard()}${familyMini() || `<div class="card"><div class="card-h"><h2>Gia đình</h2></div><div class="empty">Chưa có thành viên</div></div>`}</div>`)}
+  ${dashPair(`<div class="d-stack">${appBlockCard()}${liveCard()}</div>`, `<div class="d-stack">${wifiHomeCard()}${familyMini() || `<div class="card"><div class="card-h"><h2>Gia đình</h2></div><div class="empty">Chưa có thành viên</div></div>`}</div>`)}
   <div class="d-full"><div class="grid g3 routers">${R.map(routerCard).join("")}</div></div>
   </div>`;
 }
@@ -331,7 +331,31 @@ function vHomePhone() {
 }
 // Tab Chặn: chặn game & nội dung + máy đang bị chặn + các con
 function vBlock() {
-  return header("Chặn") + `<div class="m-stack">${appBlockCard()}${blockedCard()}${familyMini() || ""}</div>`;
+  return header("Chặn") + `<div class="m-stack">${blockHub()}${familyMini() || ""}</div>`;
+}
+// Gom 1 chỗ (anh San chốt 29/11): chặn game (NextDNS) + bóp mạng từng máy + danh sách máy đang truy cập kèm trạng thái
+function blockHub() {
+  return `<div class="lbl" style="margin:2px 4px 8px">Chặn game & bóp mạng</div>${appBlockCard()}${liveCard()}`;
+}
+function liveCard() {
+  const bs = new Set(S.d.blocked.map((b) => b.mac)), ex = new Set(S.d.exempt || []), seen = new Set();
+  const cl = clients().filter((c) => !seen.has(c.mac) && seen.add(c.mac));
+  // máy đang bị bóp nhưng không online vẫn hiện để trả mạng được
+  S.d.blocked.forEach((b) => { if (!seen.has(b.mac)) { seen.add(b.mac); cl.push({ mac: b.mac, name: b.name, kind: b.kind, kindVi: S.d.kinds?.[b.kind] || "", floor: b.floor, off: true }); } });
+  const rank = (c) => (bs.has(c.mac) ? 0 : ex.has(c.mac) ? 2 : 1);
+  cl.sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), "vi"));
+  const nB = cl.filter((c) => bs.has(c.mac)).length, nOn = cl.filter((c) => !c.off).length;
+  const row = (c) => {
+    const b = bs.has(c.mac), e = !b && ex.has(c.mac);
+    const chip = b ? '<span class="chip bad">Đang bóp</span>' : e ? '<span class="chip">Miễn bóp</span>' : '<span class="chip ok">Bình thường</span>';
+    const t = b ? S.d.blocked.find((x) => x.mac === c.mac)?.temp : null;
+    const meta = [c.kindVi, c.floor, c.off ? "không online" : c.wired ? "Có dây" : c.ssid, t ? `tự trả sau ${left(t.until)}` : ""].filter(Boolean).map(esc).join(" · ");
+    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}">${I.unlock}Trả mạng</button>` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}">${I.lock}Bóp</button>`;
+    return `<div class="row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta nowrap">${meta}</div></div><div class="rr">${chip}${btn}</div></div>`;
+  };
+  return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
+    <div class="meta" style="margin:-4px 0 8px">Bóp = mạng còn 1 Kbps, VPN không lách được. WiFi IoT, camera, đồ thông minh và máy của Xuân San luôn được miễn.</div>
+    ${cl.length ? `<div class="list fade-list">${cl.map(row).join("")}</div>` : `<div class="empty"><b>Chưa thấy máy nào</b>Danh sách cập nhật mỗi 5 phút.</div>`}</div>`;
 }
 // Xoay/thu phóng qua ngưỡng điện thoại ↔ màn lớn: vẽ lại khung cho đúng bố cục
 PHONE_MQ.addEventListener("change", () => { if (!S.me) return; if (!isPhone() && S.tab === "block") S.tab = "home"; shell(); render(); });
@@ -793,7 +817,7 @@ function bindNet(root) {
 /* ---------- Ba Mẹ: màn hình đơn giản ---------- */
 /* vParentHome: xem public/parent.js */
 function parentBlockSheet(mac, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Khoá mạng</h3><p><b>${esc(name)}</b> sẽ không vào được WiFi nhà.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps (gần như không dùng được).</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   bindBlockOpts({ kind: "device", id: mac }, name);
 }
@@ -1174,7 +1198,7 @@ function bind(root) {
   bindCameras(root);
   $$("[data-go]", root).forEach((b) => (b.onclick = () => go(b.dataset.go)));
   $$("[data-dev]", root).forEach((b) => (b.onclick = (e) => { if (e.target.closest("[data-unblock-dev],[data-pdev]")) return; devSheet(b.dataset.dev); }));
-  $$("[data-unblock-dev]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); act(b, async () => { await api("/unblock", { body: { target: { kind: "device", id: b.dataset.unblockDev } } }); await load(); }, "Đã mở chặn").catch(() => {}); }));
+  $$("[data-unblock-dev]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); act(b, async () => { await api("/unblock", { body: { target: { kind: "device", id: b.dataset.unblockDev } } }); await load(); }, "Đã trả mạng").catch(() => {}); }));
   $$("[data-reboot]", root).forEach((b) => (b.onclick = async () => {
     if (!(await confirmBox(`Khởi động lại ${esc(b.dataset.label)}?`, "Mạng ở tầng này sẽ mất khoảng 1–3 phút. Camera và mọi thiết bị sẽ tự kết nối lại sau đó.", "Khởi động lại", true))) return;
     act(b, () => api("/reboot", { body: { gid: Number(b.dataset.reboot), label: b.dataset.label } }), "Đã gửi lệnh — router khởi động lại trong ~2 phút").catch(() => {});

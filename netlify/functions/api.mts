@@ -18,6 +18,7 @@ import { hideSet } from "./lib/hide.mts"
 import { ITEMS, applyApps, appDiag, appStats, appView, editDomain, loadApps, saveSched, toggleApp, setAllGames } from "./lib/appblock.mts"
 import {
   addLog, getLog, isIotDevice, isPrivateSsid, labelOf, loadDevices, loadMeta, loadState, LogItem, mutate, Rule, saveMeta, Target, vn,
+  exemptMacs,
 } from "./lib/state.mts"
 import { getVersion, listVersions, auditList, cacheGet, cachePut, envGet, getJSON, isKvLimit, setJSON } from "./lib/store.mts"
 
@@ -181,6 +182,7 @@ async function view(snapMaxAge: number, s: Session, clientIp = "") {
     kinds: KIND_VI,
     net: await familyView(snap),
     apps: appView(await loadApps(), Date.now(), false, clientIp),
+    exempt: [...(await exemptMacs())],
   }
 }
 
