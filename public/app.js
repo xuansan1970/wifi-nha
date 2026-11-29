@@ -824,7 +824,7 @@ function bindNet(root) {
 /* ---------- Ba Mẹ: màn hình đơn giản ---------- */
 /* vParentHome: xem public/parent.js */
 function kickSheet(mac, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#B3261E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#B3261E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div><button class="btn red lg block" data-bm="0" style="background:#B3261E;color:#fff">${I.x}Đá ngay (đến khi mở)</button><details style="margin-top:14px"><summary class="lbl" style="cursor:pointer;min-height:40px;display:flex;align-items:center">⏱ Đá theo giờ (tự trả mạng)</summary>${blockOpts().replace('[0, "Đến khi mở"]', "")}</details>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   bindBlockOpts({ kind: "device", id: mac }, name, true);
 }
