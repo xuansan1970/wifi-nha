@@ -5,7 +5,7 @@ import { ensureOui, isRandomMac } from "./smart.mts"
 import { loadLan, saveLan } from "./lan.mts"
 import { tickFamily } from "./family.mts"
 import {
-  addLog, blockMacs, labelOf, loadDevices, loadMeta, LogItem, macsOf, mutate, nextMidnightVN, loadState, rebootGroups,
+  addLog, blockMacs, exemptMacs, labelOf, loadDevices, loadMeta, LogItem, macsOf, mutate, nextMidnightVN, loadState, rebootGroups,
   isIotSsid, isPrivateSsid, linkName, Rule, siblingMacs, State, Target, unblockMacs, vn,
 } from "./state.mts"
 import { getJSON, isKvLimit, setJSON } from "./store.mts"
@@ -122,7 +122,11 @@ export async function exec(a: Action, by: string): Promise<LogItem> {
     const key0 = `${a.target.kind}:${a.target.id}`
     // Chặn/mở mọi địa chỉ WiFi của cùng một máy (xem siblingMacs); khi mở thì gồm cả các địa chỉ đã chặn kèm lúc trước
     const kept = a.kind === "unblock" ? ((await loadState()).temps.find((x) => x.key === key0)?.macs ?? []) : []
-    const macs = siblingMacs([...new Set([...base, ...kept])], await loadDevices(), await loadLan().catch(() => ({})))
+    const all0 = siblingMacs([...new Set([...base, ...kept])], await loadDevices(), await loadLan().catch(() => ({})))
+    // Máy IoT / máy của Xuân San không bao giờ bị bóp mạng (gỡ thì vẫn gỡ hết để dọn sạch)
+    const ex = a.kind === "block" ? await exemptMacs() : new Set<string>()
+    const macs = all0.filter((m) => !ex.has(R.macKey(m)))
+    if (a.kind === "block" && !macs.length) throw new Error("máy này thuộc WiFi IoT/nhà thông minh hoặc là máy của Xuân San nên không bóp mạng")
     const more = macs.length > base.length ? ` (kèm ${macs.length - base.length} địa chỉ WiFi khác của máy)` : ""
     const gids = await allGids()
     const key = `${a.target.kind}:${a.target.id}`

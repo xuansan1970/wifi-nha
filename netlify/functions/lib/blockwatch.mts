@@ -5,7 +5,7 @@ import { raise } from "./notify.mts"
 import * as R from "./ruijie.mts"
 import { getSnapshot } from "./snapshot.mts"
 import { loadLan } from "./lan.mts"
-import { addLog, linkName, loadDevices, loadMeta, namesOf, vn } from "./state.mts"
+import { addLog, exemptMacs, linkName, loadDevices, loadMeta, namesOf, vn } from "./state.mts"
 import { getJSON, setJSON } from "./store.mts"
 
 type Router = { gid: number; name: string; blocked: string[]; clients: { mac: string; wired?: boolean; ssid?: string; rawName?: string }[] }
@@ -26,13 +26,15 @@ export function findLeaks(routers: Router[]) {
 export async function blockWatch(now = Date.now()) {
   const snap = await getSnapshot(5 * 60_000)
   if (!snap?.routers?.length || snap.errors?.length) return
-  const { missing, online } = findLeaks(snap.routers as Router[])
+  const ex = await exemptMacs()
+  const { missing: miss0, online } = findLeaks(snap.routers as Router[])
+  const missing = miss0.filter((x) => !ex.has(x.mac))
   const anyBlocked = (snap.routers as Router[]).some((r) => r.blocked?.length)
   const [devices, meta] = anyBlocked ? await Promise.all([loadDevices(), loadMeta()]) : [{}, {}] as any
   if (anyBlocked) {
     const lan = await loadLan().catch(() => ({} as Record<string, { name?: string }>))
     const names = new Set<string>((snap.routers as Router[]).flatMap((r) => r.blocked ?? []).flatMap((m) => namesOf(m, devices, lan)))
-    for (const f of findFollowers(snap.routers as Router[], names, lan).slice(0, 4)) {
+    for (const f of findFollowers(snap.routers as Router[], names, lan).filter((f) => !ex.has(f.mac)).slice(0, 4)) {
       const res = await Promise.all((snap.routers as Router[]).map((r) => R.blockMac(r.gid, f.mac).then(() => true, () => false)))
       await addLog([{ t: now, ok: res.every(Boolean), by: "Hệ thống", role: "system", text: `Chặn thêm địa chỉ mới của "${f.name}" (máy đang bị chặn đã nối WiFi ${f.ssid} bằng địa chỉ khác)` }])
     }

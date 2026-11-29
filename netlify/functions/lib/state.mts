@@ -127,7 +127,9 @@ export function labelOf(t: Target, s: State, devices: Record<string, Dev>, meta:
   return meta[k]?.custom || devices[k]?.name || R.macColon(k)
 }
 
-export async function blockMacs(macs: string[], gids: number[]) {
+export async function blockMacs(macs0: string[], gids: number[]) {
+  const ex = await exemptMacs()
+  const macs = macs0.filter((m) => !ex.has(R.macKey(m)))
   const errs: string[] = []
   await Promise.all(
     gids.map(async (gid) => {
@@ -179,3 +181,16 @@ export const isPrivateSsid = (s: { name?: string }) =>
   PRIVATE_SSIDS.some((n) => n.toLowerCase() === String(s.name || "").trim().toLowerCase())
 // Ba Mẹ không thấy: WiFi IoT/ẩn + WiFi riêng của Xuân San
 export const isParentHiddenSsid = (s: { name?: string; hidden?: boolean }) => isIotSsid(s) || isPrivateSsid(s)
+
+// Miễn bóp mạng (anh San chốt 29/11): KHÔNG BAO GIỜ bóp/chặn thiết bị trên WiFi IoT, thiết bị nhà thông minh (camera, quạt, đèn…)
+// và iPhone/iPad/MacBook của Xuân San (các máy dùng WiFi riêng OGA-528DBD). Danh sách được ghi dồn vào KV "exempt-macs":
+// máy đã từng vào WiFi IoT hoặc WiFi riêng thì luôn được miễn, kể cả khi sau đó nối WiFi khác bằng đúng địa chỉ đó.
+export const SAN_MACS = ["3e4161ae52b8"] // MacBook của Xuân San (cổng en0)
+export async function exemptMacs(): Promise<Set<string>> {
+  const [d, kept] = await Promise.all([loadDevices(), getJSON<string[]>("exempt-macs", [])])
+  const set = new Set<string>([...SAN_MACS, ...kept])
+  for (const [m, v] of Object.entries(d))
+    if (isIotSsid({ name: v.ssid }) || isPrivateSsid({ name: v.ssid }) || IOT_KINDS.includes((v as any).kind || "")) set.add(m)
+  if (set.size !== kept.length || [...set].some((m) => !kept.includes(m))) await setJSON("exempt-macs", [...set]).catch(() => {})
+  return set
+}
