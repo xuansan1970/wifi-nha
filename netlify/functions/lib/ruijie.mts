@@ -259,25 +259,40 @@ export async function listClients(gid: number) {
   }))
 }
 
-export async function listBlocked(gid: number) {
+// "Chặn mạng" theo máy = BÓP BĂNG THÔNG xuống mức thấp nhất (anh San chốt 29/11): máy vẫn nối WiFi nhưng gần như không dùng được mạng,
+// VPN cũng không lách được vì giới hạn nằm ở router. Ruijie Cloud nhận tối thiểu 1 Kbps (đã thử thật 29/11 qua /enet/speed-limit/user-base).
+export const THROTTLE_KBPS = 1
+const isThrottle = (x: any) => Number(x?.downLimit) <= THROTTLE_KBPS * 8 && Number(x?.upLimit) <= THROTTLE_KBPS * 8
+
+export async function listLimited(gid: number) {
+  const j = await call("/enet/speed-limit/user-base", "GET", { querys: { group_id: gid } })
+  return (j.list ?? []) as { id: number; mac: string; upLimit: number; downLimit: number }[]
+}
+// Danh sách MAC chặn kiểu cũ (lọc MAC, máy bị đá khỏi WiFi). Vẫn đọc để gỡ được các máy đã chặn trước 29/11.
+export async function listFiltered(gid: number) {
   const j = await call(`/homescene/mac_filter/${gid}`, "GET")
   return (j.list ?? []).map((x: any) => macKey(x.mac))
 }
+// Máy đang bị "chặn" = đang bị bóp băng thông hoặc còn nằm trong lọc MAC kiểu cũ
+export async function listBlocked(gid: number) {
+  const [lim, fil] = await Promise.all([listLimited(gid), listFiltered(gid)])
+  return [...new Set([...lim.filter(isThrottle).map((x) => macKey(x.mac)), ...fil])]
+}
 
 export async function blockMac(gid: number, mac: string) {
-  const cur = await call(`/enet/conf/group/${gid}/mac_filter`, "GET")
-  if (cur.info?.type && cur.info.type !== "deny")
-    throw new RuijieError("Router này đang ở chế độ whitelist, không chặn kiểu blacklist được")
-  if ((cur.info?.macList ?? []).some((m: any) => macKey(m.mac) === macKey(mac))) return
-  await call(`/enet/conf/group/${gid}/mac_filter`, "POST", { params: { type: "deny", macList: [{ mac: macColon(mac) }] } })
+  const cur = (await listLimited(gid)).find((x) => macKey(x.mac) === macKey(mac))
+  if (cur && isThrottle(cur)) return
+  await call("/enet/speed-limit/user-base", "POST", {
+    params: { groupId: gid, mac: macColon(mac), id: cur?.id ?? null, upLimit: THROTTLE_KBPS, downLimit: THROTTLE_KBPS },
+  })
 }
 
 export async function unblockMac(gid: number, mac: string) {
-  const list = await listBlocked(gid)
-  if (!list.includes(macKey(mac))) return
-  await call(`/enet/conf/group/${gid}/mac_filter`, "DELETE", {
-    querys: { group_id: gid, mac: macDot(mac), type: "global" },
-  })
+  const [lim, fil] = await Promise.all([listLimited(gid), listFiltered(gid)])
+  if (lim.some((x) => macKey(x.mac) === macKey(mac)))
+    await call("/enet/speed-limit/user-base", "DELETE", { querys: { group_id: gid, mac: macColon(mac) } })
+  if (fil.includes(macKey(mac)))
+    await call(`/enet/conf/group/${gid}/mac_filter`, "DELETE", { querys: { group_id: gid, mac: macDot(mac), type: "global" } })
 }
 
 export async function reboot(sns: string[]) {

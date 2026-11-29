@@ -153,7 +153,7 @@ export async function exec(a: Action, by: string): Promise<LogItem> {
         s.temps = s.temps.filter((x) => x.key !== key)
         if (a.until) s.temps.push({ key, label: a.label, macs, until: a.until, reason: a.reason ?? "" })
       })
-      return { t, ok: true, by, text: `Chặn mạng ${a.label}${a.reason ? ` (${a.reason})` : ""}${more}${hopTxt}` }
+      return { t, ok: true, by, text: `Chặn mạng (bóp còn 1 Kbps) ${a.label}${a.reason ? ` (${a.reason})` : ""}${more}${hopTxt}` }
     }
     await retry(() => unblockMacs(macs, gids))
     await verifyBlocked(macs, gids, false)

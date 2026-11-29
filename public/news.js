@@ -3,6 +3,8 @@
    THÊM TÍNH NĂNG MỚI: thêm 1 mục lên ĐẦU danh sách NEWS (id không trùng). admin: true = chỉ Xuân San thấy. */
 "use strict";
 const NEWS = [
+  { id: "n3-bop-mang", ic: "devices", c: "#FF8A1F", date: "29/11/2026", title: "Chặn máy = bóp mạng xuống thấp nhất",
+    text: "Máy bị chặn vẫn thấy WiFi nhưng mạng gần như đứng (1 Kbps). Bật VPN cũng không chơi game được. Bấm mở chặn là mạng chạy lại ngay." },
   // 28/11/2026: viết lại toàn bộ cho ngắn (id mới "n2-…" → bảng bật lên hiện lại 1 lần cho mọi tài khoản, mọi máy)
   { id: "n2-5-tab", ic: "phone", c: "#2F7BFF", date: "28/11/2026", title: "Điện thoại: 5 mục ở thanh dưới",
     text: "Mạng · WiFi · Chặn · Thiết bị · Thêm. Mỗi mục một việc, dễ tìm." },
@@ -10,8 +12,6 @@ const NEWS = [
     text: "Mục Mạng → bấm “Chặn game” là chặn hết game; bấm lại là mở. TV vẫn xem YouTube, Netflix bình thường." },
   { id: "n2-chan-them", ic: "lock", c: "#FF4D6A", date: "24/11/2026", title: "Chặn mạng xã hội, đặt giờ chặn",
     text: "Mục Chặn: gạt để chặn TikTok, YouTube…; đặt giờ để tự chặn, tự mở. Máy dùng 4G thì không chặn được." },
-  { id: "n2-chan-may", ic: "devices", c: "#FF8A1F", date: "24/11/2026", title: "Chặn một máy là chặn hẳn",
-    text: "Máy bị chặn không vào được WiFi nào trong nhà, đổi sang WiFi khác cũng không lách được." },
   { id: "n2-ten-may", ic: "tv", c: "#12B5A8", date: "24/11/2026", title: "Tên máy đúng hơn",
     text: "Camera, TV, laptop hiện đúng tên và loại. Máy giấu tên ghi là “Thiết bị ẩn danh”." },
   { id: "n2-hoat-dong", ic: "clock", c: "#2FB85C", admin: true, date: "24/11/2026", title: "Mục Hoạt động",

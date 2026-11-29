@@ -146,22 +146,12 @@ export async function unblockMacs(macs: string[], gids: number[]) {
   const errs: string[] = []
   await Promise.all(
     gids.map(async (gid) => {
-      let blocked: string[] = []
-      try {
-        blocked = await R.listBlocked(gid)
-      } catch (e: any) {
-        errs.push(e.message)
-        return
-      }
       for (const mac of macs)
-        if (blocked.includes(R.macKey(mac)))
-          try {
-            await R.call(`/enet/conf/group/${gid}/mac_filter`, "DELETE", {
-              querys: { group_id: gid, mac: R.macDot(mac), type: "global" },
-            })
-          } catch (e: any) {
-            errs.push(e.message)
-          }
+        try {
+          await R.unblockMac(gid, mac)
+        } catch (e: any) {
+          errs.push(e.message)
+        }
     }),
   )
   if (errs.length && errs.length >= gids.length) throw new Error(errs[0])
