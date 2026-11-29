@@ -343,11 +343,13 @@ async function handle(req: Request): Promise<Response> {
     }
     // Phiên bản cũ của lịch/cài đặt: xem danh sách, và quay lại 1 phiên bản (bản hiện tại cũng được lưu thành phiên bản mới → quay lại được tiếp)
     if (path === "/versions") {
+      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       const key = String(url.searchParams.get("key") || "family")
       if (!BACKUP_KEYS.includes(key as any)) throw new Http(400, "key không hợp lệ")
       return json({ key, versions: await listVersions(key) })
     }
     if (path === "/restore" && m === "POST") {
+      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       const v = await getVersion(Number(body.id))
       if (!v || !BACKUP_KEYS.includes(v.k as any)) throw new Http(404, "Không có phiên bản này")
       const fields = CONFIG_FIELDS[v.k]
@@ -415,6 +417,7 @@ async function handle(req: Request): Promise<Response> {
       return json({ ok: true })
     }
     if (path === "/reboot" && m === "POST") {
+      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       const all = await gids()
       const target = body.gid === "all" ? all : [Number(body.gid)].filter((g) => all.includes(g))
       if (!target.length) throw new Http(400, "Router không hợp lệ")
@@ -764,12 +767,14 @@ async function handle(req: Request): Promise<Response> {
       return json(await inventory())
     }
     if (path === "/pin" && m === "POST") {
+      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       await setPin(String(body.uid), String(body.pin))
       await L([{ t: Date.now(), ok: true, by: s.name, text: `Đổi mã PIN tài khoản ${body.uid}` }])
       return json({ ok: true })
     }
     // Tự kiểm tra hệ thống cảnh báo (chỉ Quản trị): email thử / cảnh báo thử / làm "nhịp tim" cũ để thử watchdog
     if (path === "/selftest" && m === "POST") {
+      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       if (body.kind === "email") {
         const r = await sendMail("[WiFi Nhà] Email thử", `Email thử từ app WiFi Nhà, gửi bởi ${s.name}.`)
         return json(r, r.ok ? 200 : 502)
@@ -792,6 +797,7 @@ async function handle(req: Request): Promise<Response> {
       throw new Http(400, "kind phải là email, alert, stale, backup, restoretest , digest hoặc blockaudit")
     }
     if (path === "/accounts") {
+      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       return json({ users: await allUsers() })
     }
 
