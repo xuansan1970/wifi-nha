@@ -350,14 +350,16 @@ function liveCard() {
   const nB = cl.filter((c) => bs.has(c.mac)).length, nOn = cl.filter((c) => !c.off).length;
   const row = (c) => {
     const b = bs.has(c.mac), e = !b && ex.has(c.mac);
-    const chip = b ? '<span class="chip bad">Đang bóp</span>' : e ? '<span class="chip">Miễn bóp</span>' : '<span class="chip ok">Bình thường</span>';
+    const kk = (S.d.kicked || []).includes(c.mac);
+    const chip = b ? (kk ? '<span class="chip bad">Đã đá khỏi mạng</span>' : '<span class="chip bad">Đang bóp</span>') : e ? '<span class="chip">Miễn bóp</span>' : '<span class="chip ok">Bình thường</span>';
     const t = b ? S.d.blocked.find((x) => x.mac === c.mac)?.temp : null;
     const meta = [c.kindVi, c.floor, c.off ? "không online" : c.wired ? "Có dây" : c.ssid, t ? `tự trả sau ${left(t.until)}` : ""].filter(Boolean).map(esc).join(" · ");
-    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}">${I.unlock}Trả mạng</button>` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}">${I.lock}Bóp</button>`;
+    const kickBtn = !e && !kk ? `<button class="btn sm ghost" data-kick="${c.mac}" data-name="${esc(c.name)}" title="Đá khỏi mạng" style="color:#B3261E">${I.x}Đá</button>` : "";
+    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}">${I.unlock}Trả mạng</button>${kickBtn}` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}">${I.lock}Bóp</button>${kickBtn}`;
     return `<div class="row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
   };
   return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
-    <div class="meta" style="margin:-4px 0 8px">Bóp = máy vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps, VPN không lách được. Đang chặn game thì mọi máy (trừ TV) đều bị bóp. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
+    <div class="meta" style="margin:-4px 0 8px">Bóp = vẫn nối WiFi nhưng mạng còn 1 Kbps. Chặn game = bóp mọi máy (trừ TV). Đá = văng khỏi WiFi, chỉ dùng khi nói không nghe. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
     ${cl.length ? `<div class="list">${cl.map(row).join("")}</div>` : `<div class="empty"><b>Chưa thấy máy nào</b>Danh sách cập nhật mỗi 5 phút.</div>`}</div>`;
 }
 // Xoay/thu phóng qua ngưỡng điện thoại ↔ màn lớn: vẽ lại khung cho đúng bố cục
@@ -424,7 +426,9 @@ function devSheet(mac) {
     ${c?.random && isAdmin() ? `<div class="alert" style="font-size:13px">${I.alert}<div>Máy này dùng <b>MAC riêng tư</b> nên không đọc được hãng. Mẹo: tắt WiFi trên máy nghi ngờ → thiết bị biến mất khỏi danh sách là đúng máy. Trên iPhone tắt "Địa chỉ Wi-Fi riêng tư" cho mạng nhà để nhận diện ổn định.</div></div>` : ""}
     <div class="lbl">${b ? "Đang bị bóp mạng (1 Kbps)" : "Bóp mạng: vẫn thấy WiFi, mạng gần như đứng (VPN không lách được)"}</div>
     ${b ? `<button class="btn green lg block" id="dub">${I.unlock}Trả mạng lại ngay</button>` : blockOpts()}
+    ${!(S.d.exempt || []).includes(mac) && !(S.d.kicked || []).includes(mac) ? `<button class="btn sm ghost" id="dkick" style="margin-top:10px;color:#B3261E">${I.x}Đá khỏi mạng (khi nói không nghe)</button>` : ""}
     ${canFamily() ? `<div class="lbl" style="margin-top:18px">Giới hạn thông minh</div><div class="opts"><button class="btn sm" id="dq">${I.clock}Giới hạn giờ/ngày</button><button class="btn sm" id="dw">${I.lock}Giờ nghỉ hằng ngày</button></div>` : ""}`);
+  if ($("#dkick")) $("#dkick").onclick = () => kickSheet(mac, name || mac);
   $("[data-close]").onclick = closeSheet;
   if ($("#ds")) $("#ds").onclick = () => act($("#ds"), async () => { await api("/device", { body: { mac, name: $("#dn").value.trim(), owner: $("#do").value || null } }); await load(); closeSheet(); }, "Đã lưu");
   if ($("#dub")) $("#dub").onclick = () => act($("#dub"), async () => { await api("/unblock", { body: { target: { kind: "device", id: mac } } }); await load(); closeSheet(); }, `Đã mở chặn ${name}`);
@@ -434,12 +438,12 @@ function devSheet(mac) {
 }
 const BLOCK_OPTS = [[30, "30 phút"], [60, "1 giờ"], [120, "2 giờ"], ["mid", "Đến 0h"], [0, "Đến khi mở"]];
 function blockOpts() { return `<div class="qa">${BLOCK_OPTS.map(([m, l]) => `<button class="btn red" data-bm="${m}">${l}</button>`).join("")}</div>`; }
-function bindBlockOpts(target, label) {
+function bindBlockOpts(target, label, kick = false) {
   $$("[data-bm]").forEach((b) => (b.onclick = async () => {
     let m = b.dataset.bm;
     if (m === "mid") { const d = new Date(); const vnNow = new Date(Date.now() + 7 * 3600e3); m = Math.max(1, Math.round((24 * 60) - (vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()))); }
     m = Number(m);
-    await act(b, async () => { await api("/block", { body: { target, minutes: m } }); await load(); closeSheet(); }, `Đã bóp mạng ${label}${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
+    await act(b, async () => { await api("/block", { body: { target, minutes: m, kick } }); await load(); closeSheet(); }, `${kick ? "Đã đá khỏi mạng" : "Đã bóp mạng"} ${label}${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
   }));
 }
 
@@ -819,6 +823,11 @@ function bindNet(root) {
 
 /* ---------- Ba Mẹ: màn hình đơn giản ---------- */
 /* vParentHome: xem public/parent.js */
+function kickSheet(mac, name) {
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#B3261E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}`);
+  $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
+  bindBlockOpts({ kind: "device", id: mac }, name, true);
+}
 function parentBlockSheet(mac, name) {
   sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps — không chơi game, không xem video được.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
@@ -1200,7 +1209,7 @@ function bind(root) {
   bindViews(root);
   bindCameras(root);
   $$("[data-go]", root).forEach((b) => (b.onclick = () => go(b.dataset.go)));
-  $$("[data-dev]", root).forEach((b) => (b.onclick = (e) => { if (e.target.closest("[data-unblock-dev],[data-pdev]")) return; devSheet(b.dataset.dev); }));
+  $$("[data-dev]", root).forEach((b) => (b.onclick = (e) => { if (e.target.closest("[data-unblock-dev],[data-pdev],[data-kick]")) return; devSheet(b.dataset.dev); }));
   $$("[data-unblock-dev]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); act(b, async () => { await api("/unblock", { body: { target: { kind: "device", id: b.dataset.unblockDev } } }); await load(); }, "Đã trả mạng").catch(() => {}); }));
   $$("[data-reboot]", root).forEach((b) => (b.onclick = async () => {
     if (!(await confirmBox(`Khởi động lại ${esc(b.dataset.label)}?`, "Mạng ở tầng này sẽ mất khoảng 1–3 phút. Camera và mọi thiết bị sẽ tự kết nối lại sau đó.", "Khởi động lại", true))) return;
@@ -1210,6 +1219,7 @@ function bind(root) {
   $$("[data-fl]", root).forEach((b) => (b.onclick = () => { S.floor = b.dataset.fl; render(); }));
   $$("[data-eweb]", root).forEach((b) => (b.onclick = () => ewebSheet(Number(b.dataset.eweb), b.dataset.label)));
   $$("[data-pdev]", root).forEach((b) => (b.onclick = () => parentBlockSheet(b.dataset.pdev, b.dataset.name)));
+  $$("[data-kick]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); kickSheet(b.dataset.kick, b.dataset.name); }));
   // gia đình
   const pa = $("#padd"); if (pa) pa.onclick = () => personSheet(null);
   $$("[data-pedit]", root).forEach((b) => (b.onclick = () => personSheet(person(b.dataset.pedit))));

@@ -184,6 +184,7 @@ async function view(snapMaxAge: number, s: Session, clientIp = "") {
     net: await familyView(snap),
     apps: appView(await loadApps(), Date.now(), false, clientIp),
     exempt: [...(await exemptMacs())],
+    kicked: await getJSON<string[]>("kicked", []),
   }
 }
 
@@ -400,7 +401,7 @@ async function handle(req: Request): Promise<Response> {
       const [st, devices, meta] = await Promise.all([loadState(), loadDevices(), loadMeta()])
       const label = labelOf(target, st, devices, meta)
       const log = await exec(
-        { kind: "block", target, label, until: minutes ? Date.now() + minutes * 60000 : undefined, reason: minutes ? `${minutes}′` : "" },
+        { kind: "block", target, label, until: minutes ? Date.now() + minutes * 60000 : undefined, reason: minutes ? `${minutes}′` : "", kick: !!body.kick },
         s.name,
       )
       await L([log])

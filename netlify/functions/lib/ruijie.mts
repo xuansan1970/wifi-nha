@@ -289,6 +289,14 @@ export async function blockMac(gid: number, mac: string) {
   })
 }
 
+// Đá khỏi mạng (lọc MAC toàn cục) — CHỈ dùng khi bấm nút "Đá khỏi mạng" (anh San chốt 29/11: dùng khi nói không nghe)
+export async function kickMac(gid: number, mac: string) {
+  const cur = await call(`/enet/conf/group/${gid}/mac_filter`, "GET")
+  if (cur.info?.type && cur.info.type !== "deny") throw new RuijieError("Router này đang ở chế độ whitelist, không chặn kiểu blacklist được")
+  if ((cur.info?.macList ?? []).some((m: any) => macKey(m.mac) === macKey(mac))) return
+  await call(`/enet/conf/group/${gid}/mac_filter`, "POST", { params: { type: "deny", macList: [{ mac: macColon(mac) }] } })
+}
+
 export async function unblockMac(gid: number, mac: string) {
   const [lim, fil] = await Promise.all([listLimited(gid), listFiltered(gid)])
   if (lim.some((x) => macKey(x.mac) === macKey(mac)))

@@ -5,7 +5,7 @@
 //    và TV (để TV vẫn xem YouTube/Netflix — quy tắc 24/11).
 // Chạy: ngay sau mỗi lần bấm, và mỗi 5 phút ở nhịp extra (tự sửa nếu máy đổi IP / router mất cấu hình).
 import * as R from "./ruijie.mts"
-import { syncThrottle, ewUsers } from "./eweb.mts"
+import { syncThrottle, ewUsers, GATEWAY_GID } from "./eweb.mts"
 import { desired, loadApps } from "./appblock.mts"
 import { addLog, exemptMacs, isIotSsid, isPrivateSsid, loadDevices, loadState } from "./state.mts"
 import { getJSON, setJSON } from "./store.mts"
@@ -26,6 +26,8 @@ export async function throttleTargets(now = Date.now()) {
   const [st, ex, devices, game] = await Promise.all([loadState(), exemptMacs(), loadDevices(), gameActive(now)])
   const set = new Set<string>()
   for (const t of st.temps) if (t.until > now) t.macs.forEach((m) => set.add(R.macKey(m)))
+  // máy đang bị chặn "đến khi mở" không có hẹn giờ → lấy dấu bóp trên Ruijie Cloud (router trệt) làm nguồn chính
+  for (const m of await R.listBlocked(GATEWAY_GID).catch(() => [] as string[])) set.add(m)
   if (game)
     for (const u of await ewUsers())
       if (!isNetGear(u.mac) && !isIotSsid({ name: u.ssid }) && !isPrivateSsid({ name: u.ssid }) && !NEVER_KINDS.includes((devices as any)[u.mac]?.kind || "")) set.add(u.mac)
@@ -47,7 +49,6 @@ export async function applyThrottle(now = Date.now(), by = "Hệ thống") {
   const { macs, game } = await throttleTargets(now)
   try {
     const r = await syncThrottle(macs)
-    await dropOldFilters(new Set(macs))
     const prev = await getJSON<string>("throttle-sig", "")
     const sig = r.on.slice().sort().join(",")
     if (sig !== prev) {

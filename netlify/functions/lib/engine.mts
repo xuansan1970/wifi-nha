@@ -14,7 +14,7 @@ import { getJSON, isKvLimit, setJSON } from "./store.mts"
 export type Action =
   | { kind: "reboot"; gids: number[]; label: string }
   | { kind: "wifi"; enable: boolean; targets: { gid: number; ssidIds: number[] }[]; label: string }
-  | { kind: "block" | "unblock"; target: Target; label: string; until?: number; reason?: string }
+  | { kind: "block" | "unblock"; target: Target; label: string; until?: number; reason?: string; kick?: boolean }
 
 const prevDay = (d: number) => (d + 6) % 7
 const ALL = [0, 1, 2, 3, 4, 5, 6]
@@ -135,6 +135,11 @@ export async function exec(a: Action, by: string): Promise<LogItem> {
       // Ai đang nối WiFi ngay trước khi chặn: dùng để nhận ra "máy vừa bị chặn nhảy sang WiFi khác bằng địa chỉ mới"
       const before = new Set((await Promise.all(gids.map((g: number) => R.listClients(g).catch(() => [] as any[])))).flat().map((c: any) => c.mac))
       await retry(() => blockMacs(macs, gids))
+      // "Đá khỏi mạng": thêm lọc MAC trên mọi router (máy rớt WiFi), ghi lại để giao diện hiện đúng trạng thái
+      if (a.kick) {
+        await Promise.all(gids.map((g: number) => Promise.all(macs.map((m) => R.kickMac(g, m)))))
+        const k = new Set(await getJSON<string[]>("kicked", [])); macs.forEach((m) => k.add(R.macKey(m))); await setJSON("kicked", [...k])
+      }
       await verifyBlocked(macs, gids, true)
       // Bám đuôi (thử thật 24/11: MacBook bị chặn tự nối WiFi nhà khác với địa chỉ mới sau ~10 giây): tối đa 3 lượt, mỗi lượt chờ 7 giây
       const hops: string[] = []
@@ -159,9 +164,10 @@ export async function exec(a: Action, by: string): Promise<LogItem> {
         if (a.until) s.temps.push({ key, label: a.label, macs, until: a.until, reason: a.reason ?? "", by, at: Date.now() })
       })
       await applyThrottle(Date.now(), by).catch(() => {})
-      return { t, ok: true, by, text: `Bóp mạng ${a.label}${a.reason ? ` (${a.reason})` : ""}${more}${hopTxt}` }
+      return { t, ok: true, by, text: `${a.kick ? "Đá khỏi mạng + bóp" : "Bóp mạng"} ${a.label}${a.reason ? ` (${a.reason})` : ""}${more}${hopTxt}` }
     }
     await retry(() => unblockMacs(macs, gids))
+    { const k = new Set(await getJSON<string[]>("kicked", [])); macs.forEach((m) => k.delete(R.macKey(m))); await setJSON("kicked", [...k]) }
     await verifyBlocked(macs, gids, false)
     await patchSnapshot((sn) => {
       for (const r of sn.routers) r.blocked = r.blocked.filter((m: string) => !macs.includes(m))
