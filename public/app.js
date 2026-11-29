@@ -354,9 +354,9 @@ function routerCard(r) {
 }
 function blockedCard() {
   const B = S.d.blocked;
-  return `<div class="card"><div class="card-h"><h2>Đang bị chặn</h2><div class="grow"></div><span class="chip ${B.length ? "bad" : ""}">${B.length}</span></div>
+  return `<div class="card"><div class="card-h"><h2>Đang bị bóp mạng</h2><div class="grow"></div><span class="chip ${B.length ? "bad" : ""}">${B.length}</span></div>
     ${B.length ? `<div class="list fade-list">${B.map((b) => `<div class="row" data-dev="${b.mac}"><span class="av" style="background:var(--bad)">${kindIc(b.kind)}</span><div style="min-width:0"><div class="nm">${esc(b.name)}</div><div class="meta">${b.temp ? `Tự mở sau <b class="num">${left(b.temp.until)}</b>` : "Chặn đến khi mở"}${b.owner && person(b.owner) ? ` · ${esc(person(b.owner).name)}` : ""}</div></div><div class="rr"><button class="btn sm green" data-unblock-dev="${b.mac}">${I.unlock}<span class="lbl">Mở</span></button></div></div>`).join("")}</div>`
-    : `<div class="empty"><b>Không có thiết bị nào bị chặn</b>Bấm vào một thiết bị để chặn hoặc giới hạn giờ.</div>`}</div>`;
+    : `<div class="empty"><b>Không có máy nào bị bóp mạng</b>Bấm vào một thiết bị để bóp mạng hoặc giới hạn giờ.</div>`}</div>`;
 }
 function familyMini() {
   const ps = S.d.people;
@@ -371,7 +371,7 @@ function devRow(c, bs) {
     <span class="av" style="background:${bs.has(c.mac) ? "var(--bad)" : iot ? "#94a3b8" : floorC(c.floor)}">${kindIc(c.kind)}</span>
     <div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span>${c.guess ? '<span class="chip" style="height:20px;font-size:11px">đoán</span>' : ""}</div>
       <div class="meta nowrap">${p ? `<b style="color:${pColor(p)}">${esc(p.name)}</b> · ` : ""}${esc(c.kindVi)}${c.vendor ? " · " + esc(c.vendor) : ""} · ${c.wired ? "Có dây" : `${esc(c.ssid)} ${esc(c.band)} ${sig(c.rssi)}`}</div></div>
-    <div class="rr">${bs.has(c.mac) ? '<span class="chip bad">Chặn</span>' : `<span class="meta hide-m num">${bytes(c.traffic)}</span>`}${I.chev}</div></button>`;
+    <div class="rr">${bs.has(c.mac) ? '<span class="chip bad">Bóp mạng</span>' : `<span class="meta hide-m num">${bytes(c.traffic)}</span>`}${I.chev}</div></button>`;
 }
 
 /* ---------- Sheet chi tiết thiết bị ---------- */
@@ -395,8 +395,8 @@ function devSheet(mac) {
       <dt>MAC</dt><dd class="num">${fmtMac(mac)}</dd>
     </dl>
     ${c?.random && isAdmin() ? `<div class="alert" style="font-size:13px">${I.alert}<div>Máy này dùng <b>MAC riêng tư</b> nên không đọc được hãng. Mẹo: tắt WiFi trên máy nghi ngờ → thiết bị biến mất khỏi danh sách là đúng máy. Trên iPhone tắt "Địa chỉ Wi-Fi riêng tư" cho mạng nhà để nhận diện ổn định.</div></div>` : ""}
-    <div class="lbl">${b ? "Thiết bị đang bị chặn" : "Chặn truy cập mạng"}</div>
-    ${b ? `<button class="btn green lg block" id="dub">${I.unlock}Mở chặn ngay</button>` : blockOpts()}
+    <div class="lbl">${b ? "Đang bị bóp mạng (còn 1 Kbps)" : "Bóp mạng xuống thấp nhất (VPN không lách được)"}</div>
+    ${b ? `<button class="btn green lg block" id="dub">${I.unlock}Trả mạng lại ngay</button>` : blockOpts()}
     ${canFamily() ? `<div class="lbl" style="margin-top:18px">Giới hạn thông minh</div><div class="opts"><button class="btn sm" id="dq">${I.clock}Giới hạn giờ/ngày</button><button class="btn sm" id="dw">${I.lock}Giờ nghỉ hằng ngày</button></div>` : ""}`);
   $("[data-close]").onclick = closeSheet;
   if ($("#ds")) $("#ds").onclick = () => act($("#ds"), async () => { await api("/device", { body: { mac, name: $("#dn").value.trim(), owner: $("#do").value || null } }); await load(); closeSheet(); }, "Đã lưu");
@@ -412,7 +412,7 @@ function bindBlockOpts(target, label) {
     let m = b.dataset.bm;
     if (m === "mid") { const d = new Date(); const vnNow = new Date(Date.now() + 7 * 3600e3); m = Math.max(1, Math.round((24 * 60) - (vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()))); }
     m = Number(m);
-    await act(b, async () => { await api("/block", { body: { target, minutes: m } }); await load(); closeSheet(); }, `Đã chặn ${label}${m ? " · tự mở sau " + dur(m) : ""}`).catch(() => {});
+    await act(b, async () => { await api("/block", { body: { target, minutes: m } }); await load(); closeSheet(); }, `Đã bóp mạng ${label} còn 1 Kbps${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
   }));
 }
 
