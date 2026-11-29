@@ -824,9 +824,29 @@ function bindNet(root) {
 /* ---------- Ba Mẹ: màn hình đơn giản ---------- */
 /* vParentHome: xem public/parent.js */
 function kickSheet(mac, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#B3261E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div><button class="btn red lg block" data-bm="0" style="background:#B3261E;color:#fff">${I.x}Đá ngay (đến khi mở)</button><details style="margin-top:14px"><summary class="lbl" style="cursor:pointer;min-height:40px;display:flex;align-items:center">⏱ Đá theo giờ (tự trả mạng)</summary>${blockOpts().replace('[0, "Đến khi mở"]', "")}</details>`);
+  // Đá theo giờ tuỳ chọn: bắt đầu 10 phút, mỗi lần bấm +/- 5 phút, nút nhanh +1 giờ, tối đa 24 giờ
+  let m = 10;
+  const txt = () => (m >= 60 ? `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ""}` : `${m} phút`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#B3261E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+    <button class="btn red lg block" id="kNow" style="background:#B3261E;color:#fff">${I.x}Đá ngay (đến khi mở)</button>
+    <div class="lbl" style="margin-top:18px">⏱ Đá theo giờ (hết giờ tự trả mạng)</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+      <button class="btn lg" id="kMinus" style="min-width:56px" aria-label="Bớt 5 phút">−5′</button>
+      <div id="kVal" class="num" style="flex:1;text-align:center;font-size:22px;font-weight:800"></div>
+      <button class="btn lg" id="kPlus" style="min-width:56px" aria-label="Thêm 5 phút">+5′</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm" id="kH1" style="flex:1">+1 giờ</button><button class="btn sm" id="kReset" style="flex:1">Về 10 phút</button></div>
+    <button class="btn red lg block" id="kGo" style="margin-top:12px"></button>`);
+  const draw = () => { $("#kVal").textContent = txt(); $("#kGo").textContent = `Đá ${txt()}`; $("#kMinus").disabled = m <= 10; };
+  const go = (min, btn) => act(btn, async () => { await api("/block", { body: { target: { kind: "device", id: mac }, minutes: min, kick: true } }); await load(); closeSheet(); }, min ? `Đã đá ${name} · tự trả mạng sau ${txt()}` : `Đã đá ${name} đến khi mở`).catch(() => {});
+  $("#kMinus").onclick = () => { m = Math.max(10, m - 5); draw(); };
+  $("#kPlus").onclick = () => { m = Math.min(1440, m + 5); draw(); };
+  $("#kH1").onclick = () => { m = Math.min(1440, m + 60); draw(); };
+  $("#kReset").onclick = () => { m = 10; draw(); };
+  $("#kNow").onclick = () => go(0, $("#kNow"));
+  $("#kGo").onclick = () => go(m, $("#kGo"));
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
-  bindBlockOpts({ kind: "device", id: mac }, name, true);
+  draw();
 }
 function parentBlockSheet(mac, name) {
   sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps — không chơi game, không xem video được.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
