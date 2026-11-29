@@ -49,5 +49,6 @@ async function extraTick(now: number) {
   if (ap?.err) await raise("appblock-err", "Chặn game: chưa áp dụng được thay đổi", `Lỗi khi ghi lên bộ lọc: ${ap.err}`, 3 * 3600e3).catch(() => {})
   await driftCheck(now).catch((e) => console.error("drift", e))
   await blockWatch(now).catch((e) => console.error("blockwatch", e))
-  await applyThrottle(now).catch((e) => console.error("throttle", e))
+  const th = await applyThrottle(now).catch((e) => ({ ok: false, err: String(e) }))
+  console.log("throttle", JSON.stringify(th).slice(0, 400))
 }

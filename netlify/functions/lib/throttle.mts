@@ -12,6 +12,9 @@ import { getJSON, setJSON } from "./store.mts"
 import { raise } from "./notify.mts"
 
 const GAME_IDS = ["lienquan", "roblox", "discord", "games"]
+// Thiết bị mạng của Ruijie (router T1/T2 nối về router trệt, AP) — bóp nhầm là cả tầng mất mạng / router mất kết nối Cloud
+const NEVER_OUI = ["c470ab", "58696c", "800588", "00d0f8", "300d9e", "1414 4b".replace(" ", ""), "28d0f5", "5c3a45"]
+const isNetGear = (m: string) => NEVER_OUI.some((o) => m.startsWith(o))
 const NEVER_KINDS = ["tv", "iot", "camera", "fan", "light", "ac", "printer", "router"]
 
 export async function gameActive(now = Date.now()) {
@@ -25,9 +28,9 @@ export async function throttleTargets(now = Date.now()) {
   for (const t of st.temps) if (t.until > now) t.macs.forEach((m) => set.add(R.macKey(m)))
   if (game)
     for (const u of await ewUsers())
-      if (!isIotSsid({ name: u.ssid }) && !isPrivateSsid({ name: u.ssid }) && !NEVER_KINDS.includes((devices as any)[u.mac]?.kind || "")) set.add(u.mac)
+      if (!isNetGear(u.mac) && !isIotSsid({ name: u.ssid }) && !isPrivateSsid({ name: u.ssid }) && !NEVER_KINDS.includes((devices as any)[u.mac]?.kind || "")) set.add(u.mac)
   // máy được miễn luôn bị loại cuối cùng, dù được chọn bằng cách nào
-  return { macs: [...set].filter((m) => !ex.has(m)), game }
+  return { macs: [...set].filter((m) => !ex.has(m) && !isNetGear(m)), game }
 }
 
 // Chặn kiểu cũ (lọc MAC = đá khỏi WiFi) của các máy nay đã chuyển sang bóp → gỡ để máy nối lại WiFi
