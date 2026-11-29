@@ -18,7 +18,6 @@ const NEWS = [
     { id: "n2-may-tinh", date: "28/11/2026", text: "Trên máy tính, các ô xếp cạnh nhau, thấy hết một lần. Mở trong Nhà Mình thì menu nằm ngang phía trên." },
   ] },
   { g: "bao-mat", ic: "user", c: "#E0469B", title: "Tài khoản & bảo mật", items: [
-    { id: "n5-pin", admin: true, date: "29/11/2026", text: "Chỉ Xuân San đổi được mã PIN của mình. Tài khoản Ba Mẹ không đổi được PIN của Xuân San, không khôi phục bản sao lưu, không khởi động lại router." },
     { id: "n2-faceid", date: "24/11/2026", text: "Mở app bằng khuôn mặt: bật ở Cài đặt → “Bật trên máy này”. Để máy 15 phút không dùng, app tự khoá." },
   ] },
   { g: "dien-thoai", ic: "phone", c: "#12B5A8", title: "Giao diện điện thoại", items: [
