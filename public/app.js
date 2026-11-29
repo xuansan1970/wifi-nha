@@ -339,9 +339,11 @@ function blockHub() {
 }
 function liveCard() {
   const bs = new Set(S.d.blocked.map((b) => b.mac)), ex = new Set(S.d.exempt || []), seen = new Set();
-  const cl = clients().filter((c) => !seen.has(c.mac) && seen.add(c.mac));
+  // Thiết bị IoT (camera, đồ thông minh, máy trên WiFi IoT) không hiện ở đây (anh San chốt 29/11) — vẫn luôn được miễn bóp ở server
+  const iot = (c) => ["iot", "camera", "fan", "light", "ac", "printer", "router"].includes(c.kind) || /iot/i.test(c.ssid || "");
+  const cl = clients().filter((c) => !iot(c) && !seen.has(c.mac) && seen.add(c.mac));
   // máy đang bị bóp nhưng không online vẫn hiện để trả mạng được
-  S.d.blocked.forEach((b) => { if (!seen.has(b.mac)) { seen.add(b.mac); cl.push({ mac: b.mac, name: b.name, kind: b.kind, kindVi: S.d.kinds?.[b.kind] || "", floor: b.floor, off: true }); } });
+  S.d.blocked.forEach((b) => { if (!seen.has(b.mac) && !iot(b)) { seen.add(b.mac); cl.push({ mac: b.mac, name: b.name, kind: b.kind, kindVi: S.d.kinds?.[b.kind] || "", floor: b.floor, off: true }); } });
   const rank = (c) => (bs.has(c.mac) ? 0 : ex.has(c.mac) ? 2 : 1);
   cl.sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), "vi"));
   const nB = cl.filter((c) => bs.has(c.mac)).length, nOn = cl.filter((c) => !c.off).length;
@@ -354,7 +356,7 @@ function liveCard() {
     return `<div class="row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
   };
   return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
-    <div class="meta" style="margin:-4px 0 8px">Bóp = mạng còn 1 Kbps, VPN không lách được. WiFi IoT, camera, đồ thông minh và máy của Xuân San luôn được miễn.</div>
+    <div class="meta" style="margin:-4px 0 8px">Bóp = mạng còn 1 Kbps, VPN không lách được. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
     ${cl.length ? `<div class="list">${cl.map(row).join("")}</div>` : `<div class="empty"><b>Chưa thấy máy nào</b>Danh sách cập nhật mỗi 5 phút.</div>`}</div>`;
 }
 // Xoay/thu phóng qua ngưỡng điện thoại ↔ màn lớn: vẽ lại khung cho đúng bố cục
