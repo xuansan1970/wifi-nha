@@ -9,7 +9,7 @@ binding = "ASSETS"
 run_worker_first = ["/api/*", "/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/views.js", "/insight.js", "/appblock.js", "/sw.js", "/"]
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "2-59/5 * * * *"]
 
 [[kv_namespaces]]
 binding = "KV"

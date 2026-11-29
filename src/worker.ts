@@ -102,8 +102,8 @@ export default {
     }
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })
   },
-  async scheduled(_event: any, env: Env, ctx: { waitUntil: (p: Promise<any>) => void }) {
+  async scheduled(event: any, env: Env, ctx: { waitUntil: (p: Promise<any>) => void }) {
     initEnv(env)
-    ctx.waitUntil(tickHandler())
+    ctx.waitUntil(tickHandler(event?.cron === "2-59/5 * * * *" ? "extra" : "main"))
   },
 }

@@ -9,8 +9,14 @@ import { auditDue, auditOnce, expStep } from "./lib/audit.mts"
 import { blockWatch } from "./lib/blockwatch.mts"
 
 // Chạy mỗi 5 phút (UTC) — lịch tự quy đổi sang giờ Việt Nam bên trong
-export default async () => {
+// Audit 29/11: gói Free trần 50 lượt gọi mạng MỖI lần chạy; gộp hết vào 1 nhịp từng gây lỗi "Too many subrequests" (27–28/11: chặn game
+// không ghi được + email cảnh báo không gửi được). Tách 2 nhịp, mỗi nhịp có trần riêng:
+//   main  (phút 0,5,10...): lịch, backup, digest, nhịp tim
+//   extra (phút 2,7,12...): chặn game NextDNS, kiểm tra lệch, canh chặn máy
+// Không truyền phase (Netlify cũ, test) = chạy cả hai như trước.
+export default async (phase?: "main" | "extra") => {
   const now = Date.now()
+  if (phase === "extra") return void (await extraTick(now))
   // Lượt kiểm toán (1 lần mỗi AUDIT_ID) chạy riêng 1 nhịp để đủ lượt gọi mạng; lịch bị lỡ 5 phút sẽ được bù ở nhịp sau
   // Nhịp dành cho bước thử nghiệm: vẫn ghi "nhịp tim" để hệ thống giám sát không báo động giả
   if (await expStep().catch((e) => (console.error("exp", e), false))) return void (await saveBeat({ at: now, ok: true, ran: 0 }).catch(() => {}))
@@ -28,6 +34,13 @@ export default async () => {
   }
   await runBackup(now).catch((e) => console.error("backup", e))
   await runDigest(now).catch((e) => console.error("digest", e))
+  if (phase !== "main") await extraTick(now)
+  await selfChecks(now, prev).catch((e) => console.error("selfChecks", e))
+}
+
+export const config: Config = { schedule: "*/5 * * * *" }
+
+async function extraTick(now: number) {
   // Chặn game: bộ lọc không còn nhận ra mạng nhà (IP nhà đổi) hoặc không ghi được lên NextDNS thì phải báo, vì lúc đó KHÔNG chặn được gì
   const ap = await applyApps(now).catch((e) => void console.error("appblock", e))
   if (ap && configured() && ap.ip && ap.linked !== ap.ip)
@@ -35,7 +48,4 @@ export default async () => {
   if (ap?.err) await raise("appblock-err", "Chặn game: chưa áp dụng được thay đổi", `Lỗi khi ghi lên bộ lọc: ${ap.err}`, 3 * 3600e3).catch(() => {})
   await driftCheck(now).catch((e) => console.error("drift", e))
   await blockWatch(now).catch((e) => console.error("blockwatch", e))
-  await selfChecks(now, prev).catch((e) => console.error("selfChecks", e))
 }
-
-export const config: Config = { schedule: "*/5 * * * *" }

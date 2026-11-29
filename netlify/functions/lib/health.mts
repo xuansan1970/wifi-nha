@@ -33,7 +33,8 @@ export async function selfChecks(now: number, prev: Beat | null) {
     )
   }
   const w = await getJSON<{ at: number } | null>("watchdog", null)
-  if (w && now - w.at > 45 * 60000)
+  // Audit 29/11: GitHub chỉ chạy lịch của repo public 4–8 tiếng/lần (đo thật 26–29/11) → ngưỡng 45 phút gây báo động giả nhiều lần/ngày
+  if (w && now - w.at > 12 * 3600e3)
     await raise("watchdog", "Watchdog GitHub không còn ping", `Đã ${Math.round((now - w.at) / 60000)} phút không có lần kiểm tra nào từ GitHub Actions (có thể workflow bị GitHub tự tắt sau 60 ngày repo không hoạt động). Vào GitHub > Actions > watchdog để bật lại.`, 6 * 3600e3)
   await sweep(now)
 }
