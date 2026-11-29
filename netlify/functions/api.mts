@@ -805,7 +805,9 @@ async function handle(req: Request): Promise<Response> {
         const ew = await import("./lib/eweb.mts")
         const pol = await ew.ewPolicies().catch((e: any) => String(e))
         const speed = r.ok && r.on?.length ? await ew.measure(r.on, 10000).catch((e: any) => String(e)) : []
-        return json({ ...r, policies: pol, speed })
+        const raw: any[] = []
+        for (let i = 0; i < 3; i++) { if (i) await new Promise((z) => setTimeout(z, 4000)); raw.push(((await ew.ewUsers().catch(() => [])) as any[]).filter((u) => r.on?.includes(u.mac)).map((u) => [u.mac.slice(-4), u.up, u.down])) }
+        return json({ ...r, policies: pol, speed, raw })
       }
       throw new Http(400, "kind phải là email, alert, stale, backup, restoretest , digest hoặc blockaudit")
     }
