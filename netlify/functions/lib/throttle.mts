@@ -1,0 +1,59 @@
+// Gộp "chặn game" + "chặn & bóp máy" thành MỘT cơ chế bóp băng thông (anh San chốt 29/11):
+//  • Máy bị chặn (bấm Bóp / lịch / hết giờ) → bóp 1 Kbps tại router trệt, VẪN nối WiFi.
+//  • Đang chặn game (bật tay hoặc theo giờ) → ngoài lọc NextDNS, bóp 1 Kbps MỌI máy trong mạng gia đình.
+//  • Không bao giờ đụng: WiFi IoT + mọi thiết bị trong đó, đồ nhà thông minh, WiFi riêng OGA-528DBD, máy của Xuân San (exemptMacs),
+//    và TV (để TV vẫn xem YouTube/Netflix — quy tắc 24/11).
+// Chạy: ngay sau mỗi lần bấm, và mỗi 5 phút ở nhịp extra (tự sửa nếu máy đổi IP / router mất cấu hình).
+import * as R from "./ruijie.mts"
+import { syncThrottle, ewUsers } from "./eweb.mts"
+import { desired, loadApps } from "./appblock.mts"
+import { addLog, exemptMacs, isIotSsid, isPrivateSsid, loadDevices, loadState } from "./state.mts"
+import { getJSON, setJSON } from "./store.mts"
+import { raise } from "./notify.mts"
+
+const GAME_IDS = ["lienquan", "roblox", "discord", "games"]
+const NEVER_KINDS = ["tv", "iot", "camera", "fan", "light", "ac", "printer", "router"]
+
+export async function gameActive(now = Date.now()) {
+  const d = desired(await loadApps(), now)
+  return GAME_IDS.some((id) => d[id])
+}
+
+export async function throttleTargets(now = Date.now()) {
+  const [st, ex, devices, game] = await Promise.all([loadState(), exemptMacs(), loadDevices(), gameActive(now)])
+  const set = new Set<string>()
+  for (const t of st.temps) if (t.until > now) t.macs.forEach((m) => set.add(R.macKey(m)))
+  if (game)
+    for (const u of await ewUsers())
+      if (!isIotSsid({ name: u.ssid }) && !isPrivateSsid({ name: u.ssid }) && !NEVER_KINDS.includes((devices as any)[u.mac]?.kind || "")) set.add(u.mac)
+  // máy được miễn luôn bị loại cuối cùng, dù được chọn bằng cách nào
+  return { macs: [...set].filter((m) => !ex.has(m)), game }
+}
+
+// Chặn kiểu cũ (lọc MAC = đá khỏi WiFi) của các máy nay đã chuyển sang bóp → gỡ để máy nối lại WiFi
+async function dropOldFilters(macs: Set<string>) {
+  for (const gid of await R.listProjects().then((p: any[]) => p.map((x) => x.gid))) {
+    const fil = await R.listFiltered(gid).catch(() => [] as string[])
+    for (const m of fil)
+      if (macs.has(m))
+        await R.call(`/enet/conf/group/${gid}/mac_filter`, "DELETE", { querys: { group_id: gid, mac: R.macDot(m), type: "global" } }).catch(() => {})
+  }
+}
+
+export async function applyThrottle(now = Date.now(), by = "Hệ thống") {
+  const { macs, game } = await throttleTargets(now)
+  try {
+    const r = await syncThrottle(macs)
+    await dropOldFilters(new Set(macs))
+    const prev = await getJSON<string>("throttle-sig", "")
+    const sig = r.on.slice().sort().join(",")
+    if (sig !== prev) {
+      await setJSON("throttle-sig", sig)
+      if (r.added || r.removed) await addLog([{ t: now, ok: true, by, role: "system", text: `Bóp mạng tại router trệt: ${r.on.length} máy${game ? " (đang chặn game)" : ""}${r.skipped.length ? ` — ${r.skipped.length} máy vượt giới hạn 20, chưa bóp` : ""}` }])
+    }
+    return { ok: true, ...r, game }
+  } catch (e: any) {
+    await raise("throttle-err", "Bóp mạng chưa áp dụng được", `Lỗi khi ghi lên router trệt: ${String(e?.message || e).slice(0, 200)}. Hệ thống tự thử lại sau 5 phút.`, 3 * 3600e3).catch(() => {})
+    return { ok: false, err: String(e?.message || e), game }
+  }
+}

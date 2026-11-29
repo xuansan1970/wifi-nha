@@ -273,26 +273,20 @@ export async function listFiltered(gid: number) {
   const j = await call(`/homescene/mac_filter/${gid}`, "GET")
   return (j.list ?? []).map((x: any) => macKey(x.mac))
 }
-// Máy đang bị "chặn" = đang nằm trong lọc MAC
+// Máy đang bị "chặn" = đang có dấu bóp (hoặc còn lọc MAC kiểu cũ, sẽ được gỡ khi chuyển sang bóp)
 export async function listBlocked(gid: number) {
-  // Chỉ tính lọc MAC (lớp chắc chắn có tác dụng); máy chỉ bị bóp mà chưa lọc MAC → blockwatch sẽ chặn bù
-  return listFiltered(gid)
+  const [lim, fil] = await Promise.all([listLimited(gid), listFiltered(gid)])
+  return [...new Set([...lim.filter(isThrottle).map((x) => macKey(x.mac)), ...fil])]
 }
 
-// Chặn = ĐÁ KHỎI WiFi (lọc MAC, chắc chắn có tác dụng) + BÓP 1 Kbps (anh San chốt 29/11 sau audit).
-// Audit 29/11: Ruijie báo /enet/speed-limit/support = false trên EW1200G-PRO — lệnh bóp được nhận nhưng router KHÔNG thực thi
-// (máy "bị bóp" vẫn tải ~240 MB/vài phút). Vì vậy lọc MAC là lớp chính; lớp bóp giữ lại để tự có tác dụng nếu firmware hỗ trợ sau này.
+// Chặn = BÓP BĂNG THÔNG, máy vẫn nối WiFi (anh San chốt 29/11 lần 2). Lớp bóp thật nằm ở eWeb router trệt (lib/eweb.mts + lib/throttle.mts);
+// ở đây chỉ ghi dấu "đang bóp" trên Ruijie Cloud (user-base 1 Kbps) để app biết máy nào đang bị chặn, đọc lại được ở mọi router.
 export async function blockMac(gid: number, mac: string) {
-  const cur = await call(`/enet/conf/group/${gid}/mac_filter`, "GET")
-  if (cur.info?.type && cur.info.type !== "deny")
-    throw new RuijieError("Router này đang ở chế độ whitelist, không chặn kiểu blacklist được")
-  if (!(cur.info?.macList ?? []).some((m: any) => macKey(m.mac) === macKey(mac)))
-    await call(`/enet/conf/group/${gid}/mac_filter`, "POST", { params: { type: "deny", macList: [{ mac: macColon(mac) }] } })
-  const lim = (await listLimited(gid).catch(() => [])).find((x) => macKey(x.mac) === macKey(mac))
-  if (!lim || !isThrottle(lim))
-    await call("/enet/speed-limit/user-base", "POST", {
-      params: { groupId: gid, mac: macColon(mac), id: lim?.id ?? null, upLimit: THROTTLE_KBPS, downLimit: THROTTLE_KBPS },
-    }).catch(() => {})
+  const lim = (await listLimited(gid)).find((x) => macKey(x.mac) === macKey(mac))
+  if (lim && isThrottle(lim)) return
+  await call("/enet/speed-limit/user-base", "POST", {
+    params: { groupId: gid, mac: macColon(mac), id: lim?.id ?? null, upLimit: THROTTLE_KBPS, downLimit: THROTTLE_KBPS },
+  })
 }
 
 export async function unblockMac(gid: number, mac: string) {

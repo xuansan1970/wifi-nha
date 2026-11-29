@@ -5,8 +5,8 @@
 const NEWS = [
   { id: "n3-dang-chay", ic: "clock", c: "#2F7BFF", date: "29/11/2026", title: "Thẻ “Đang chạy” ở trang đầu",
     text: "Việc gì có hẹn giờ (chặn máy, cho dùng thêm giờ, hẹn tắt/bật mạng) đều hiện đồng hồ đếm ngược ở đầu trang. Ai bấm thì cả nhà đều thấy." },
-  { id: "n3-chan-bop", ic: "devices", c: "#FF8A1F", date: "29/11/2026", title: "Chặn máy = đá khỏi WiFi + bóp mạng",
-    text: "Máy bị chặn bị đá khỏi WiFi nhà và hạ tốc độ; đổi WiFi hay bật VPN cũng không vào được. Bấm “Trả mạng lại ngay” là chạy lại. Không áp dụng cho WiFi IoT, camera, đồ nhà thông minh và máy của Xuân San." },
+  { id: "n4-bop-that", ic: "devices", c: "#FF8A1F", date: "29/11/2026", title: "Chặn game & bóp mạng gộp làm một",
+    text: "Bật chặn game là mọi máy (trừ TV) bị bóp còn 1 Kbps: vẫn thấy WiFi nhưng không chơi game được, VPN cũng vô ích. Bấm “Trả mạng lại ngay” là chạy lại. Không áp dụng cho WiFi IoT, camera, đồ nhà thông minh và máy của Xuân San." },
   // 28/11/2026: viết lại toàn bộ cho ngắn (id mới "n2-…" → bảng bật lên hiện lại 1 lần cho mọi tài khoản, mọi máy)
   { id: "n2-5-tab", ic: "phone", c: "#2F7BFF", date: "28/11/2026", title: "Điện thoại: 5 mục ở thanh dưới",
     text: "Mạng · WiFi · Chặn · Thiết bị · Thêm. Mỗi mục một việc, dễ tìm." },

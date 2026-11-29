@@ -7,6 +7,7 @@ import { driftCheck } from "./lib/family.mts"
 import { applyApps, configured } from "./lib/appblock.mts"
 import { auditDue, auditOnce, expStep } from "./lib/audit.mts"
 import { blockWatch } from "./lib/blockwatch.mts"
+import { applyThrottle } from "./lib/throttle.mts"
 
 // Chạy mỗi 5 phút (UTC) — lịch tự quy đổi sang giờ Việt Nam bên trong
 // Audit 29/11: gói Free trần 50 lượt gọi mạng MỖI lần chạy; gộp hết vào 1 nhịp từng gây lỗi "Too many subrequests" (27–28/11: chặn game
@@ -48,4 +49,5 @@ async function extraTick(now: number) {
   if (ap?.err) await raise("appblock-err", "Chặn game: chưa áp dụng được thay đổi", `Lỗi khi ghi lên bộ lọc: ${ap.err}`, 3 * 3600e3).catch(() => {})
   await driftCheck(now).catch((e) => console.error("drift", e))
   await blockWatch(now).catch((e) => console.error("blockwatch", e))
+  await applyThrottle(now).catch((e) => console.error("throttle", e))
 }

@@ -10,6 +10,7 @@ import { allUsers, clearCookie, login, makeToken, publicUsers, readSession, Sess
 import { exec, Usage } from "./lib/engine.mts"
 import { waRoutes } from "./lib/webauthn.mts"
 import { blockAudit } from "./lib/audit.mts"
+import { applyThrottle } from "./lib/throttle.mts"
 import { saveLan } from "./lib/lan.mts"
 import { buildSnapshot, getSnapshot, inventory } from "./lib/snapshot.mts"
 import { KIND_VI } from "./lib/smart.mts"
@@ -725,12 +726,14 @@ async function handle(req: Request): Promise<Response> {
       const nm = ITEMS.find((i) => i.id === body.app)!.name
       await L([{ t: Date.now(), ok: !st.err, by: s.name, text: `${body.on ? "Bật chặn" : "Bỏ chặn"} ${nm}${st.err ? ` — lỗi: ${st.err}` : ""}` }])
       if (st.err) throw new Http(502, st.err)
+      await applyThrottle(Date.now(), s.name).catch(() => {})
       return json({ ok: true })
     }
     if (path === "/apps/all" && m === "POST") {
       const st = await setAllGames(!!body.on)
       await L([{ t: Date.now(), ok: !st.err, by: s.name, text: `${body.on ? "Chặn toàn bộ game" : "Gỡ toàn bộ chặn game"}${st.err ? ` — lỗi: ${st.err}` : ""}` }])
       if (st.err) throw new Http(502, st.err)
+      await applyThrottle(Date.now(), s.name).catch(() => {})
       return json({ ok: true })
     }
     if (path === "/apps/domain" && m === "POST") {
@@ -749,6 +752,7 @@ async function handle(req: Request): Promise<Response> {
       const st = await saveSched(body).catch((e) => { throw new Http(400, e.message) })
       await L([{ t: Date.now(), ok: !st.err, by: s.name, text: st.sched.enabled ? `Đặt giờ chặn ${st.sched.from}–${st.sched.to}` : "Tắt giờ chặn" }])
       if (st.err) throw new Http(502, st.err)
+      await applyThrottle(Date.now(), s.name).catch(() => {})
       return json({ ok: true })
     }
     if (path === "/insight") {
@@ -794,6 +798,14 @@ async function handle(req: Request): Promise<Response> {
       }
       if (body.kind === "digest") return json({ ok: await runDigest(Date.now(), true) })
       if (body.kind === "blockaudit") return json(await blockAudit())
+      if (body.kind === "throttle") {
+        // Kiểm chứng bóp mạng: áp ngay rồi đo tốc độ thật (byte qua cổng ra router trệt) của các máy đang bị bóp trong 10 giây
+        const r: any = await applyThrottle(Date.now(), s.name)
+        const ew = await import("./lib/eweb.mts")
+        const pol = await ew.ewPolicies().catch((e: any) => String(e))
+        const speed = r.ok && r.on?.length ? await ew.measure(r.on, 10000).catch((e: any) => String(e)) : []
+        return json({ ...r, policies: pol, speed })
+      }
       throw new Http(400, "kind phải là email, alert, stale, backup, restoretest , digest hoặc blockaudit")
     }
     if (path === "/accounts") {

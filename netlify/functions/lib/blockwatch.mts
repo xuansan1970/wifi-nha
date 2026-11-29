@@ -1,6 +1,6 @@
 // Canh "chặn mạng theo máy" bằng số liệu thật, chạy mỗi nhịp tick (5 phút):
 // 1) Máy đã chặn ở tầng này mà tầng khác chưa có trong danh sách chặn (lệnh tới router bị rớt) → tự chặn bù.
-// 2) Máy nằm trong danh sách chặn (lọc MAC) nhưng vẫn đang nối WiFi quá 5 phút → ghi nhật ký + email, vì lúc đó chặn KHÔNG ăn.
+// 2) Chặn = bóp tốc độ, máy vẫn nối WiFi → không còn cảnh báo "chặn mà vẫn online"; kiểm chứng tốc độ thật nằm ở lib/throttle.mts.
 import { raise } from "./notify.mts"
 import * as R from "./ruijie.mts"
 import { getSnapshot } from "./snapshot.mts"
@@ -44,12 +44,5 @@ export async function blockWatch(now = Date.now()) {
     const ok = await R.blockMac(x.gid, x.mac).then(() => true, () => false)
     await addLog([{ t: now, ok, by: "Hệ thống", role: "system", text: ok ? `Chặn bù ${nameOf(x.mac)} trên ${x.router} (trước đó tầng này chưa nhận lệnh chặn)` : `Chưa chặn bù được ${nameOf(x.mac)} trên ${x.router}, sẽ thử lại sau 5 phút` }])
   }
-  const seen = await getJSON<Record<string, number>>("block-leak", {})
-  const next: Record<string, number> = {}
-  for (const x of online.filter((o) => !ex.has(o.mac))) {
-    next[x.mac] = seen[x.mac] ?? now
-    if (now - next[x.mac] >= 5 * 60000)
-      await raise(`block-leak-${x.mac}`, `Đã chặn nhưng máy vẫn vào mạng: ${nameOf(x.mac)}`, `Máy "${nameOf(x.mac)}" nằm trong danh sách chặn nhưng lúc ${vn(now).hm} vẫn đang nối WiFi "${x.ssid}" ở ${x.router} (đã hơn 5 phút). Lệnh chặn chưa có tác dụng trên router này.`, 3 * 3600e3, true)
-  }
-  if (JSON.stringify(seen) !== JSON.stringify(next)) await setJSON("block-leak", next)
+  void online // máy bị bóp VẪN nối WiFi là đúng thiết kế (29/11) → không cảnh báo "chặn mà vẫn online"
 }
