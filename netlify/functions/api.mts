@@ -767,14 +767,14 @@ async function handle(req: Request): Promise<Response> {
       return json(await inventory())
     }
     if (path === "/pin" && m === "POST") {
-      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
+      // audit 29/11: Ba Mẹ đổi được PIN của Ba Mẹ, KHÔNG đổi được PIN của Xuân San (tránh chiếm tài khoản quản trị → lộ WiFi riêng)
+      if (parent && (await allUsers()).find((u: any) => u.id === String(body.uid))?.role === "admin") throw new Http(403, "Chỉ Xuân San đổi được PIN của Xuân San")
       await setPin(String(body.uid), String(body.pin))
       await L([{ t: Date.now(), ok: true, by: s.name, text: `Đổi mã PIN tài khoản ${body.uid}` }])
       return json({ ok: true })
     }
     // Tự kiểm tra hệ thống cảnh báo (chỉ Quản trị): email thử / cảnh báo thử / làm "nhịp tim" cũ để thử watchdog
     if (path === "/selftest" && m === "POST") {
-      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       if (body.kind === "email") {
         const r = await sendMail("[WiFi Nhà] Email thử", `Email thử từ app WiFi Nhà, gửi bởi ${s.name}.`)
         return json(r, r.ok ? 200 : 502)
@@ -797,7 +797,6 @@ async function handle(req: Request): Promise<Response> {
       throw new Http(400, "kind phải là email, alert, stale, backup, restoretest , digest hoặc blockaudit")
     }
     if (path === "/accounts") {
-      needOwner(s) // audit 29/11: chỉ Xuân San (đổi PIN, tài khoản, khôi phục, khởi động lại router)
       return json({ users: await allUsers() })
     }
 

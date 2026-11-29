@@ -38,3 +38,11 @@ test("Ba Mẹ vào được mục quản trị; eWeb và kho dữ liệu thô v�
   assert.equal((await call("/eweb/status", "ba")).status, 403)
   assert.equal((await call("/inventory", "ba")).status, 403)
 })
+
+test("audit 29/11: Ba Mẹ không đổi được PIN của Xuân San, không khôi phục/khởi động lại router", async () => {
+  const post = async (path: string, uid: string, body: any) =>
+    api(new Request("https://wifi.test/api" + path, { method: "POST", headers: { "content-type": "application/json", cookie: `wn_sess=${makeToken((await loadUsers()).find((x) => x.id === uid)!)}` }, body: JSON.stringify(body) }))
+  assert.equal((await post("/pin", "ba", { uid: "san", pin: "1234" })).status, 403)
+  assert.equal((await post("/restore", "ba", { id: 1 })).status, 403)
+  assert.equal((await post("/reboot", "ba", { gid: "all" })).status, 403)
+})
