@@ -155,7 +155,7 @@ export async function exec(a: Action, by: string): Promise<LogItem> {
       })
       await mutate((s) => {
         s.temps = s.temps.filter((x) => x.key !== key)
-        if (a.until) s.temps.push({ key, label: a.label, macs, until: a.until, reason: a.reason ?? "" })
+        if (a.until) s.temps.push({ key, label: a.label, macs, until: a.until, reason: a.reason ?? "", by, at: Date.now() })
       })
       return { t, ok: true, by, text: `Chặn & bóp mạng ${a.label}${a.reason ? ` (${a.reason})` : ""}${more}${hopTxt}` }
     }

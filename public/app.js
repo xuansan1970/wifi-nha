@@ -294,6 +294,7 @@ function render() {
   const fn = V[S.tab] || V.home;
   const keepQ = document.activeElement?.id === "q" ? document.activeElement.selectionStart : null;
   pg.innerHTML = fn();
+  if (typeof mountSessionBar === "function") mountSessionBar(pg);
   const rf = $("#rf"); if (rf) rf.onclick = () => refresh(rf);
   bind(pg);
   if (keepQ != null) { const q = $("#q"); if (q) { q.focus(); q.setSelectionRange(keepQ, keepQ); } }

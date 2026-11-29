@@ -18,7 +18,7 @@ export type Rule = {
   target?: Target
   minutes?: number // quota: số phút online/ngày
 }
-export type Temp = { key: string; label: string; macs: string[]; until: number; reason: string }
+export type Temp = { key: string; label: string; macs: string[]; until: number; reason: string; by?: string; at?: number }
 export type Person = { id: string; name: string; color: number }
 export type State = { rules: Rule[]; temps: Temp[]; people: Person[]; lastTick?: number; lastSnap?: number }
 export type Dev = {
