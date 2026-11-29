@@ -356,7 +356,7 @@ function liveCard() {
     return `<div class="row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
   };
   return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
-    <div class="meta" style="margin:-4px 0 8px">Bóp = mạng còn 1 Kbps, VPN không lách được. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
+    <div class="meta" style="margin:-4px 0 8px">Bóp = đá máy khỏi WiFi nhà + hạ tốc độ, VPN không lách được. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
     ${cl.length ? `<div class="list">${cl.map(row).join("")}</div>` : `<div class="empty"><b>Chưa thấy máy nào</b>Danh sách cập nhật mỗi 5 phút.</div>`}</div>`;
 }
 // Xoay/thu phóng qua ngưỡng điện thoại ↔ màn lớn: vẽ lại khung cho đúng bố cục
@@ -421,7 +421,7 @@ function devSheet(mac) {
       <dt>MAC</dt><dd class="num">${fmtMac(mac)}</dd>
     </dl>
     ${c?.random && isAdmin() ? `<div class="alert" style="font-size:13px">${I.alert}<div>Máy này dùng <b>MAC riêng tư</b> nên không đọc được hãng. Mẹo: tắt WiFi trên máy nghi ngờ → thiết bị biến mất khỏi danh sách là đúng máy. Trên iPhone tắt "Địa chỉ Wi-Fi riêng tư" cho mạng nhà để nhận diện ổn định.</div></div>` : ""}
-    <div class="lbl">${b ? "Đang bị bóp mạng (còn 1 Kbps)" : "Bóp mạng xuống thấp nhất (VPN không lách được)"}</div>
+    <div class="lbl">${b ? "Đang bị chặn & bóp mạng" : "Chặn & bóp mạng (đá khỏi WiFi, VPN không lách được)"}</div>
     ${b ? `<button class="btn green lg block" id="dub">${I.unlock}Trả mạng lại ngay</button>` : blockOpts()}
     ${canFamily() ? `<div class="lbl" style="margin-top:18px">Giới hạn thông minh</div><div class="opts"><button class="btn sm" id="dq">${I.clock}Giới hạn giờ/ngày</button><button class="btn sm" id="dw">${I.lock}Giờ nghỉ hằng ngày</button></div>` : ""}`);
   $("[data-close]").onclick = closeSheet;
@@ -438,7 +438,7 @@ function bindBlockOpts(target, label) {
     let m = b.dataset.bm;
     if (m === "mid") { const d = new Date(); const vnNow = new Date(Date.now() + 7 * 3600e3); m = Math.max(1, Math.round((24 * 60) - (vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()))); }
     m = Number(m);
-    await act(b, async () => { await api("/block", { body: { target, minutes: m } }); await load(); closeSheet(); }, `Đã bóp mạng ${label} còn 1 Kbps${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
+    await act(b, async () => { await api("/block", { body: { target, minutes: m } }); await load(); closeSheet(); }, `Đã chặn & bóp mạng ${label}${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
   }));
 }
 
@@ -819,7 +819,7 @@ function bindNet(root) {
 /* ---------- Ba Mẹ: màn hình đơn giản ---------- */
 /* vParentHome: xem public/parent.js */
 function parentBlockSheet(mac, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps (gần như không dùng được).</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> bị đá khỏi WiFi nhà và hạ tốc độ, đổi WiFi khác cũng không vào được.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   bindBlockOpts({ kind: "device", id: mac }, name);
 }
