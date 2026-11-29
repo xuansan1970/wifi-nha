@@ -7,7 +7,7 @@ import * as R from "./ruijie.mts"
 import { getJSON, setJSON } from "./store.mts"
 
 export const GATEWAY_GID = 233092 // Router Tret — EW1200G-PRO, cổng ra internet duy nhất của 3 tầng
-export const MIN_KBPS = 1 // mức thấp nhất router cho đặt
+export const MIN_KBPS = 64 // = 8 kB/s, mức thấp nhất Ruijie cho đặt (sgMin 8 kB/s, đọc từ code Ruijie Cloud 29/11)
 const PREFIX = "wn_" // mọi policy do app tạo đều bắt đầu bằng wn_ + MAC (không đụng policy anh tự tạo tay)
 const MAX_POLICIES = 20 // eWeb giới hạn số policy tự đặt
 const SESS_MS = 50 * 60000

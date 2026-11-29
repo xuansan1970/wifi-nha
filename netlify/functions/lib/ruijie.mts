@@ -453,6 +453,8 @@ export async function ssidRaw(gid: number, ssidId: number) {
 }
 
 export type SsidPatch = {
+  qosEnable?: boolean
+  wlanQosEnable?: boolean
   name?: string
   password?: string
   bands?: string[]
@@ -484,6 +486,8 @@ export async function updateSsid(gid: number, ssidId: number, p: SsidPatch) {
   // Form gốc của Ruijie gửi "auto" cho WiFi đang lưu "wifi6" — làm y hệt để không đổi chuẩn ngoài ý muốn
   if (e.wirelessModeType === "wifi6") e.wirelessModeType = "auto"
   if (p.usersLimit !== undefined) e.usersLimit = p.usersLimit
+  if (p.qosEnable !== undefined) e.qosEnable = p.qosEnable
+  if (p.wlanQosEnable !== undefined) e.wlanQosEnable = p.wlanQosEnable
   for (const k of ["upRate", "downRate", "wlanUpRate", "wlanDownRate"] as const) if (p[k] !== undefined) e[k] = p[k]
   for (const k of ["upRate", "downRate", "wlanUpRate", "wlanDownRate"]) if (e[k] === undefined) e[k] = ""
   e.encryptionType = String(e.encryptionMode || "").startsWith("wpa") ? "wpa" : e.encryptionType ?? "open"

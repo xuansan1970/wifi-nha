@@ -13,7 +13,7 @@ import { raise } from "./notify.mts"
 
 const GAME_IDS = ["lienquan", "roblox", "discord", "games"]
 // Thiết bị mạng của Ruijie (router T1/T2 nối về router trệt, AP) — bóp nhầm là cả tầng mất mạng / router mất kết nối Cloud
-const NEVER_OUI = ["c470ab", "58696c", "800588", "00d0f8", "300d9e", "1414 4b".replace(" ", ""), "28d0f5", "5c3a45"]
+const NEVER_OUI = ["c470ab", "10823d", "58696c", "800588", "00d0f8", "300d9e", "1414 4b".replace(" ", ""), "28d0f5", "5c3a45"]
 const isNetGear = (m: string) => NEVER_OUI.some((o) => m.startsWith(o))
 const NEVER_KINDS = ["tv", "iot", "camera", "fan", "light", "ac", "printer", "router"]
 
@@ -48,6 +48,7 @@ async function dropOldFilters(macs: Set<string>) {
 export async function applyThrottle(now = Date.now(), by = "Hệ thống") {
   const { macs, game } = await throttleTargets(now)
   try {
+    const sl = await applySsidLimit(game).catch((e: any) => ({ changed: false, errs: [String(e?.message || e)] }))
     const r = await syncThrottle(macs)
     const prev = await getJSON<string>("throttle-sig", "")
     const sig = r.on.slice().sort().join(",")
@@ -55,9 +56,32 @@ export async function applyThrottle(now = Date.now(), by = "Hệ thống") {
       await setJSON("throttle-sig", sig)
       if (r.added || r.removed) await addLog([{ t: now, ok: true, by, role: "system", text: `Bóp mạng tại router trệt: ${r.on.length} máy${game ? " (đang chặn game)" : ""}${r.skipped.length ? ` — ${r.skipped.length} máy vượt giới hạn 20, chưa bóp` : ""}` }])
     }
-    return { ok: true, ...r, game }
+    return { ok: true, ...r, game, ssid: sl }
   } catch (e: any) {
     await raise("throttle-err", "Bóp mạng chưa áp dụng được", `Lỗi khi ghi lên router trệt: ${String(e?.message || e).slice(0, 200)}. Hệ thống tự thử lại sau 5 phút.`, 3 * 3600e3).catch(() => {})
     return { ok: false, err: String(e?.message || e), game }
   }
+}
+
+// Chặn game → giới hạn tốc độ NGAY TRÊN WiFi gia đình của cả 3 tầng (anh San chốt 29/11): mỗi máy và cả WiFi chỉ còn 8 kB/s (64 Kbps,
+// mức thấp nhất Ruijie cho đặt). Không đụng WiFi IoT và WiFi riêng OGA-528DBD. Tắt chặn game → gỡ giới hạn. Chỉ ghi khi trạng thái đổi.
+export const SSID_MIN_KBS = "8"
+export async function applySsidLimit(game: boolean) {
+  const prev = await getJSON<{ on: boolean; at: number } | null>("ssid-limit", null)
+  if (prev && prev.on === game) return { changed: false }
+  const errs: string[] = []
+  let n = 0
+  for (const gid of await R.listProjects().then((p: any[]) => p.map((x) => x.gid))) {
+    for (const ss of await R.listSsids(gid).catch(() => [] as any[])) {
+      if (isIotSsid(ss) || isPrivateSsid(ss)) continue
+      try {
+        await R.updateSsid(gid, ss.id, game
+          ? { qosEnable: true, upRate: SSID_MIN_KBS, downRate: SSID_MIN_KBS, wlanQosEnable: true, wlanUpRate: SSID_MIN_KBS, wlanDownRate: SSID_MIN_KBS }
+          : { qosEnable: false, upRate: "", downRate: "", wlanQosEnable: false, wlanUpRate: "", wlanDownRate: "" })
+        n++
+      } catch (e: any) { errs.push(`${ss.name}: ${e.message}`) }
+    }
+  }
+  if (!errs.length) await setJSON("ssid-limit", { on: game, at: Date.now() })
+  return { changed: true, n, errs }
 }
