@@ -136,3 +136,6 @@
 .ss-bar{height:4px;border-radius:4px;background:rgba(0,0,0,.08);margin-top:6px;overflow:hidden}
 .ss-bar i{display:block;height:100%;border-radius:4px;transition:width 1s linear}
 .ss-cd{flex:0 0 auto;font-size:20px;font-weight:800;letter-spacing:.5px;min-width:64px;text-align:right}
+.ss-more summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--pri,#2F7BFF);padding:8px 0 2px;list-style:none;min-height:32px;display:flex;align-items:center}
+.ss-more summary::-webkit-details-marker{display:none}
+.ss-more[open]{max-height:50vh;overflow:auto}

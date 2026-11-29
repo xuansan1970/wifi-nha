@@ -27,7 +27,7 @@ function sessionBar() {
       ${pct != null ? `<div class="ss-bar"><i data-cdbar="${x.start}:${x.until}" style="width:${pct}%;background:${x.c}"></i></div>` : ""}</div>
       <b class="ss-cd num" data-cd="${x.until}">${cdText(x.until - Date.now())}</b></div>`;
   };
-  return `<div class="ss-card" role="status" aria-live="polite"><div class="ss-h"><span class="ss-dot"></span>Đang chạy <span class="chip">${L.length}</span></div>${L.map(row).join("")}</div>`;
+  return `<div class="ss-card" role="status" aria-live="polite"><div class="ss-h"><span class="ss-dot"></span>Đang chạy <span class="chip">${L.length}</span></div>${L.slice(0, 2).map(row).join("")}${L.length > 2 ? `<details class="ss-more"${S.ssOpen ? " open" : ""} ontoggle="S.ssOpen=this.open"><summary>+${L.length - 2} việc khác</summary>${L.slice(2).map(row).join("")}</details>` : ""}</div>`;
 }
 
 // Gắn thẻ ngay dưới tiêu đề trang đầu (mọi tài khoản)
