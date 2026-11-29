@@ -9,7 +9,13 @@ binding = "ASSETS"
 run_worker_first = ["/api/*", "/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/views.js", "/insight.js", "/appblock.js", "/sw.js", "/"]
 
 [triggers]
-crons = ["*/5 * * * *", "2-59/5 * * * *"]
+crons = ["*/5 * * * *"]
+
+# Gọi lại chính Worker này cho nhịp "extra" (audit 29/11): mỗi lần gọi là 1 lượt chạy riêng có trần 50 lượt gọi mạng riêng.
+# Không thêm cron thứ 2 được vì tài khoản Free tối đa 5 cron cho mọi Worker.
+[[services]]
+binding = "SELF"
+service = "wifi-nha"
 
 [[kv_namespaces]]
 binding = "KV"

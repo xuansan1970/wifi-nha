@@ -91,19 +91,33 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     initEnv(env)
     const url = new URL(request.url)
+    // Nhịp "extra" do chính Worker gọi qua binding SELF (xem scheduled); người ngoài gọi không có x-tick đúng → 404
+    if (url.pathname === "/__tick-extra") {
+      if (request.method !== "POST" || !env.APP_SECRET || request.headers.get("x-tick") !== env.APP_SECRET) return new Response("Not found", { status: 404 })
+      await tickHandler("extra")
+      return new Response(null, { status: 204 })
+    }
     if (url.pathname.startsWith("/api/")) {
       return apiHandler(request)
     }
     const res = await env.ASSETS.fetch(request)
     const h = new Headers(res.headers)
     h.set("Content-Security-Policy", "frame-ancestors 'self' https://nha-minh.giadinhxuan.workers.dev")
-    if (["/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/views.js", "/insight.js", "/appblock.js", "/sw.js"].includes(url.pathname)) {
+    if (["/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/sw.js"].includes(url.pathname)) {
       h.set("Cache-Control", "no-cache, must-revalidate")
     }
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })
   },
-  async scheduled(event: any, env: Env, ctx: { waitUntil: (p: Promise<any>) => void }) {
+  async scheduled(_event: any, env: Env, ctx: { waitUntil: (p: Promise<any>) => void }) {
     initEnv(env)
-    ctx.waitUntil(tickHandler(event?.cron === "2-59/5 * * * *" ? "extra" : "main"))
+    ctx.waitUntil(
+      (async () => {
+        await tickHandler("main")
+        // nhịp extra chạy trong 1 lượt gọi riêng (trần lượt gọi mạng riêng); không có binding thì chạy chung như cũ
+        if (env.SELF && env.APP_SECRET)
+          await env.SELF.fetch("https://self/__tick-extra", { method: "POST", headers: { "x-tick": env.APP_SECRET } }).catch((e: any) => console.error("tick-extra", e))
+        else await tickHandler("extra")
+      })(),
+    )
   },
 }
