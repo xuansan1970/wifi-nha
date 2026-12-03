@@ -80,3 +80,6 @@ b,strong{font-weight:600}
 .dash .pz-when .opt{height:auto;min-height:48px}
 /* Thẻ tầng ở Thiết bị: dòng cuối luôn nằm đáy thẻ, thẳng hàng giữa 3 thẻ */
 .dev-grid>.card>:last-child{margin-top:auto}
+/* Tên router + model ở đầu thẻ tầng: xuống dòng thay vì cắt */
+.rt-h .t{min-width:0}
+.rt-h .meta.nowrap{white-space:normal}
