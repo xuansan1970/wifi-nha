@@ -83,3 +83,5 @@ b,strong{font-weight:600}
 /* Tên router + model ở đầu thẻ tầng: xuống dòng thay vì cắt */
 .rt-h .t{min-width:0}
 .rt-h .meta.nowrap{white-space:normal}
+/* Ô chọn "Tắt WiFi | Mở WiFi": chia đều đúng số nút, bỏ thanh cuộn thừa */
+.pz-seg{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:hidden}
