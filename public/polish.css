@@ -87,3 +87,5 @@ b,strong{font-weight:600}
 .rt-h .meta.nowrap{white-space:normal}
 /* Ô chọn "Tắt WiFi | Mở WiFi": chia đều đúng số nút, bỏ thanh cuộn thừa */
 .pz-seg{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:hidden}
+/* Một font duy nhất: số (dung lượng, giờ, IP) dùng cùng font với chữ, chỉ giữ chữ số đều bề rộng để thẳng cột */
+.num,code,kbd,samp{font-family:var(--font);font-variant-numeric:tabular-nums}
