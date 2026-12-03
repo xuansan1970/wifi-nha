@@ -9,3 +9,7 @@
 .tabbar.tabbar.tabbar button svg{width:26px;height:26px;color:inherit}
 .tabbar.tabbar.tabbar button.on,.tabbar.tabbar.tabbar button.on svg{color:var(--nm-pri,#0A84FF)}
 .tabbar.tabbar.tabbar button.on{background:color-mix(in srgb,var(--nm-ink,#1D1D1F) 8%,transparent);box-shadow:none}
+/* App cài thẳng ra màn hình chính (xem ios-sa.js) */
+html.sa,html.sa body{height:var(--app-h);overflow:hidden;overscroll-behavior:none}
+html.sa body{position:relative;margin:0;transform:translateZ(0)}
+html.sa #sa-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
