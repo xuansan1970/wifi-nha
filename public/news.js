@@ -6,6 +6,9 @@
    Nhóm có cập nhật mới nhất tự lên đầu. admin: true = chỉ Xuân San thấy. */
 "use strict";
 const NEWS = [
+  { g: "wifi", ic: "wifi", c: "#34C759", title: "WiFi trong nhà", items: [
+    { id: "n6-xoa-wifi", date: "03/12/2026", text: "Xoá WiFi ngay trong bảng “Giờ dùng”: bấm vào tên WiFi → kéo xuống “Xoá WiFi”. Xoá cùng lúc ở mọi tầng, lịch giờ dùng của WiFi đó cũng xoá theo. WiFi riêng và WiFi camera không xoá ở đây được." },
+  ] },
   { g: "chan", ic: "console", c: "#7B5CFF", title: "Chặn game, bóp mạng, đá khỏi mạng", items: [
     { id: "n5-da-khoi-mang", date: "29/11/2026", text: "Mục Chặn có nút riêng “Đá khỏi mạng” cho lúc con không nghe lời: máy bị ngắt hẳn khỏi WiFi. Chọn “Đá ngay” hoặc hẹn giờ từ 10 phút, mỗi lần +5 phút hay +1 giờ, tối đa 24 giờ. Hết giờ tự vào lại." },
     { id: "n5-bop-wifi", date: "29/11/2026", text: "Bật “Chặn game” là WiFi gia đình cả 3 tầng giảm còn 64 Kbps, mức thấp nhất router cho đặt: vẫn thấy và vào được WiFi, nhắn tin chậm, không chơi game hay xem video được, VPN cũng không giúp gì. Tắt chặn game là mạng nhanh lại. Lưu ý: lúc bật, TV và điện thoại dùng WiFi gia đình cũng chậm theo. WiFi IoT, camera, đồ nhà thông minh và máy của Xuân San không bị ảnh hưởng." },

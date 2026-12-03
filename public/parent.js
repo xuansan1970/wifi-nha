@@ -141,6 +141,7 @@ const ruleWins = (r) => (r.offAt < r.onAt ? [["00:00", r.offAt], [r.onAt, "24:00
 function limitSheet(name) {
   const cur = limAny(name);
   const f = cur ? JSON.parse(JSON.stringify(cur)) : { ssid: name, enabled: true, days: [0, 1, 2, 3, 4, 5, 6], wins: [["17:00", "21:00"]] };
+  const grp = wifiGroups().find((g) => g.name === name);
   const draw = () => {
     sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.wifi}</span><div class="t"><h3>Giờ dùng “${esc(name)}”</h3><p>WiFi chỉ phát trong các khung giờ dưới đây. Áp dụng cho mọi tầng.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
       <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="len" ${f.enabled ? "checked" : ""}><div><div><b>Bật giới hạn giờ</b></div><div class="meta" style="font-size:12px">Tắt ô này = WiFi dùng tự do cả ngày</div></div></label>
@@ -154,6 +155,7 @@ function limitSheet(name) {
       <div class="lbl" style="margin-top:18px">Mật khẩu WiFi</div>
       <div class="meta" id="pwcur" style="margin-bottom:8px">Bấm “Xem” để hiện mật khẩu đang dùng.</div>
       <div class="opts"><button class="opt" id="pwshow">${I.eye}Xem mật khẩu</button><button class="opt" id="pwchg">${I.edit}Đổi mật khẩu</button></div>
+      ${grp && !grp.private ? `<div class="lbl" style="margin-top:18px">Xoá WiFi</div><div class="opts"><button class="opt" id="wdelall" style="color:var(--red,#e5484d)">${I.trash}Xoá “${esc(name)}” ở ${grp.items.length} tầng</button></div>` : ""}
       <div class="foot">${cur ? `<button class="btn red" id="ldel">${I.trash}Bỏ giới hạn</button>` : ""}<button class="btn" data-close>Huỷ</button><button class="btn pri" id="lsave">Lưu</button></div>`);
     $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
     const sync = () => { f.enabled = $("#len").checked; f.wins = f.wins.map((_, i) => [$(`[data-wa="${i}"]`).value, (v => v === "23:59" ? "24:00" : v)($(`[data-wb="${i}"]`).value)]); };
@@ -165,6 +167,7 @@ function limitSheet(name) {
     const items = wifiGroups().find((g) => g.name === name)?.items || [];
     $("#pwshow").onclick = () => act($("#pwshow"), async () => { const r = await api("/wifi/secret", { body: { gid: items[0].r.gid, ssidId: items[0].s.id } }); $("#pwcur").innerHTML = `Mật khẩu đang dùng: <b style="user-select:all;font-size:16px">${esc(r.password || "(không có)")}</b>`; }).catch(() => {});
     $("#pwchg").onclick = () => passwordSheet(name, items);
+    if ($("#wdelall")) $("#wdelall").onclick = () => deleteWifiAll(name, items, cur);
     $$("#lws input").forEach((x) => (x.onchange = () => { sync(); draw(); }));
     $("#lsave").onclick = () => { sync(); if (!f.days.length) return toast("Chọn ít nhất 1 ngày", 1); const bad = f.wins.find(([a, b]) => !(a < b)); if (bad) return toast(`Khung ${bad[0]}–${bad[1]}: giờ kết thúc phải sau giờ bắt đầu`, 1);
       act($("#lsave"), async () => { const r = await api("/net/limits", { body: f, timeout: 45000 }); S.d.net = r.net; closeSheet(); load(); render(); }, "Đã lưu giờ dùng WiFi").catch(() => {}); };
@@ -172,6 +175,16 @@ function limitSheet(name) {
       act(null, async () => { const r = await api("/net/limits/" + cur.id, { method: "DELETE" }); S.d.net = r.net; render(); load(); }, "Đã bỏ giới hạn").catch(() => {}); };
   };
   draw();
+}
+// Xoá 1 WiFi ở mọi tầng cùng lúc (kèm lịch giờ dùng của nó). WiFi riêng/IoT không có nút; backend vẫn chặn Ba Mẹ.
+async function deleteWifiAll(name, items, lim) {
+  if (!(await confirmBox(`Xoá WiFi “${esc(name)}”?`, `Xoá hẳn khỏi ${items.length} tầng, không khôi phục được. Máy đang dùng mạng này sẽ mất kết nối.`, "Xoá WiFi", true))) return limitSheet(name);
+  const res = await Promise.allSettled(items.map((x) => api("/wifi/delete", { body: { gid: x.r.gid, ssidId: x.s.id, name }, timeout: 30000 })));
+  const bad = res.filter((r) => r.status === "rejected");
+  if (!bad.length && lim) await api("/net/limits/" + lim.id, { method: "DELETE" }).then((r) => { S.d.net = r.net; }).catch(() => {});
+  if (bad.length) toast(`${bad.length}/${items.length} tầng chưa xoá được: ${bad[0].reason?.message || ""}`, 1);
+  else toast(`Đã xoá WiFi ${name} · router áp dụng sau ~30 giây`);
+  closeSheet(); await load(); render();
 }
 // Đổi mật khẩu 1 WiFi ở mọi tầng cùng lúc
 function passwordSheet(name, items) {
