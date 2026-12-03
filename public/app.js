@@ -377,7 +377,7 @@ function routerCard(r) {
     <div class="meta">LAN ${esc(d.localIp || "—")} · WAN ${esc(d.wanIp || "—")}${!r.online && d.lastOnline ? ` · online lần cuối ${ago(d.lastOnline)}` : ""}</div>
     ${d.newFirmware ? `<div><span class="chip warn">Có firmware mới ${esc(d.newFirmware.replace("ReyeeOS ", ""))}</span></div>` : ""}
     ${r.errors?.length ? `<div class="meta" style="color:var(--bad)">${esc(r.errors[0])}</div>` : ""}
-    <div class="list rt-ss">${r.ssids.map((s) => `<div class="row" style="cursor:default;grid-template-columns:minmax(0,1fr) auto;padding:6px 0"><div style="min-width:0"><div class="nm" style="font-size:14px"><span class="ell">${esc(s.name)}</span>${s.private ? '<span class="chip pri" style="height:18px;font-size:10.5px">Riêng</span>' : s.iot || s.hidden ? '<span class="chip" style="height:18px;font-size:10.5px">IoT</span>' : ""}</div></div><button class="sw ${onAir(s) ? "on" : ""}${offBySched(s) ? " sched" : ""}" role="switch" aria-checked="${onAir(s)}" aria-label="Bật/tắt ${esc(s.name)}" data-sched="${offBySched(s) ? 1 : 0}" data-wt="${s.id}" data-gid="${r.gid}" data-name="${esc(s.name)}" data-iot="${s.iot || s.hidden ? 1 : 0}"></button></div>`).join("")}</div>
+    <div class="list rt-ss">${r.ssids.map((s) => `<div class="row" style="cursor:default;grid-template-columns:minmax(0,1fr) auto;padding:6px 0"><div style="min-width:0"><div class="nm"><span class="ell">${esc(s.name)}</span>${s.private ? '<span class="chip pri" style="height:18px">Riêng</span>' : s.iot || s.hidden ? '<span class="chip" style="height:18px">IoT</span>' : ""}</div></div><button class="sw ${onAir(s) ? "on" : ""}${offBySched(s) ? " sched" : ""}" role="switch" aria-checked="${onAir(s)}" aria-label="Bật/tắt ${esc(s.name)}" data-sched="${offBySched(s) ? 1 : 0}" data-wt="${s.id}" data-gid="${r.gid}" data-name="${esc(s.name)}" data-iot="${s.iot || s.hidden ? 1 : 0}"></button></div>`).join("")}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-go="wifi" style="flex:1">${I.wifi}WiFi</button><button class="btn sm" ${isOwner() ? "" : "hidden"} data-eweb="${r.gid}" data-label="${esc(r.floor)}" style="flex:1" ${r.online ? "" : "disabled"}>${I.globe}eWeb</button><button class="btn sm red" data-reboot="${r.gid}" data-label="${esc(r.floor)}" style="flex:1">${I.power}Khởi động lại</button></div>
   </div>`;
 }
@@ -494,7 +494,7 @@ function vModem() {
   if (!isAdmin()) return "";
   return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Modem VNPT</h2></div>${VNPT_WIFI.map((n) => `<div class="row" style="cursor:default"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${I.wifi || ""}</span><div><div class="nm">${esc(n)}</div><div class="meta">Do modem nhà mạng phát — chưa bật/tắt từ xa được</div></div><span></span></div>`).join("")}<a class="btn block" href="http://192.168.1.1" target="_blank" rel="noopener" style="margin-top:12px">Mở trang modem (chỉ khi đang ở mạng nhà)</a></div>`;
 }
-function vWifiAll() { return header("WiFi & Hẹn giờ", `<button class="btn pri" id="wadd">${I.plus}<span>Tạo WiFi</span></button>`) + `<div class="dash" style="margin-bottom:16px">${dashPair(wifiHomeCard(), vModem()).replace('class="d-6"', 'class="d-8"').replace('class="d-6"', 'class="d-4"')}</div>` + `<div class="card-h" style="margin:4px 0 10px"><h2 style="font-size:18px">Cấu hình từng router</h2></div>` + vWifi() + vRules(); }
+function vWifiAll() { return header("WiFi & Hẹn giờ", `<button class="btn pri" id="wadd">${I.plus}<span>Tạo WiFi</span></button>`) + `<div class="dash" style="margin-bottom:16px">${dashPair(wifiHomeCard(), vModem()).replace('class="d-6"', 'class="d-8"').replace('class="d-6"', 'class="d-4"')}</div>` + `<div class="card-h" style="margin:4px 0 10px"><h2>Cấu hình từng router</h2></div>` + vWifi() + vRules(); }
 function vWifi() {
   return `
   <div class="alert">${I.eye}<div>WiFi <b>ẩn</b> (IoT cho camera, hub…) vẫn hoạt động bình thường, chỉ không hiện khi dò WiFi. Tắt nhầm WiFi IoT sẽ làm camera mất kết nối.</div></div>
@@ -579,7 +579,7 @@ function routerSchedCard() {
 function wifiEditSheet(gid, id) {
   const r = S.d.routers.find((x) => x.gid === gid); const w = r?.ssids.find((x) => x.id === id);
   if (!w) return toast("Không tìm thấy WiFi", 1);
-  const sw = (k, on, label, hint) => `<label class="chk"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}><div><div>${label}</div>${hint ? `<div class="meta" style="font-size:12px">${hint}</div>` : ""}</div></label>`;
+  const sw = (k, on, label, hint) => `<label class="chk"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}><div><div>${label}</div>${hint ? `<div class="meta">${hint}</div>` : ""}</div></label>`;
   const sch = w.schedule?.days;
   sheet(`<div class="grab"></div><div class="sheet-h"><span class="floor-ic" style="background:${floorC(r.floor)};width:44px;height:44px">${I.wifi}</span><div class="t"><h3>${esc(w.name)}</h3><p>${esc(r.floor)} · ${w.enable ? "đang bật" : "đang tắt"}${w.hidden ? " · ẩn" : ""}</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
     <div class="field"><label class="lbl">Tên WiFi</label><input class="inp" id="en" maxlength="32" value="${esc(w.name)}"></div>
@@ -628,7 +628,7 @@ function ruleDesc(r) {
 function vRules() {
   const R = S.d.rules;
   return `<div class="card-h" style="margin:20px 0 10px"><h2 style="font-size:18px">Hẹn giờ nâng cao</h2><div class="grow"></div><button class="btn pri sm" id="radd">${I.plus}<span>Thêm lịch</span></button></div>` + `<div class="alert" style="background:var(--pri-soft);color:var(--text2)">${I.clock}<div>Lịch chạy trên máy chủ mỗi phút theo giờ Việt Nam — vẫn chạy khi điện thoại, MacBook tắt.</div></div>
-  ${routerSchedCard()}${R.length ? `<div class="grid g2 fade-list">${R.map((r) => { const [l, ic, c] = RT[r.type]; return `<div class="card" style="opacity:${r.enabled ? 1 : .55};display:flex;gap:14px;align-items:flex-start"><span class="floor-ic" style="background:${c}">${I[ic]}</span><div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:700;letter-spacing:-.02em" class="num">${esc(ruleTime(r))}</div><div class="meta" style="margin:2px 0 8px">${esc(r.name)} · ${esc(ruleDesc(r))}</div><div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span class="${r.days.includes(d) ? "on" : ""}">${DAYS[d]}</span>`).join("")}</div></div>
+  ${routerSchedCard()}${R.length ? `<div class="grid g2 fade-list">${R.map((r) => { const [l, ic, c] = RT[r.type]; return `<div class="card" style="opacity:${r.enabled ? 1 : .55};display:flex;gap:14px;align-items:flex-start"><span class="floor-ic" style="background:${c}">${I[ic]}</span><div style="flex:1;min-width:0"><div style="font-size:22px;font-weight:800;letter-spacing:-.02em" class="num">${esc(ruleTime(r))}</div><div class="meta" style="margin:2px 0 8px">${esc(r.name)} · ${esc(ruleDesc(r))}</div><div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span class="${r.days.includes(d) ? "on" : ""}">${DAYS[d]}</span>`).join("")}</div></div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" data-rt="${r.id}"></button><div style="display:flex"><button class="btn ghost sm icon" data-re="${r.id}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-rd="${r.id}" aria-label="Xoá">${I.trash}</button></div></div></div>`; }).join("")}</div>`
     : `<div class="empty"><b>Chưa có lịch nào</b>Ví dụ: tắt WiFi phòng các em 23:00 → 6:00, khoá mạng giờ học, giới hạn 2 giờ chơi mỗi ngày, khởi động lại router 4:00 sáng.</div>`}`;
 }
@@ -683,10 +683,17 @@ function download(name, text, type) { const a = document.createElement("a"); a.h
 /* ---------- Nhật ký / Cài đặt ---------- */
 async function loadLog() { try { S.log = (await api("/log")).log; } catch (e) { toast(e.message, 1); } if (S.tab === "log") render(); }
 function vSettings() {
-  return header(isAdmin() ? "Cài đặt" : "Tài khoản") + `<div class="grid g2"><div class="card"><div class="card-h"><h2>Tài khoản đang dùng</h2></div><div class="row" style="cursor:default"><span class="av round" style="background:var(--pri)">${esc(ini(S.me.name))}</span><div><div class="nm">${esc(S.me.name)}</div><div class="meta">${isAdmin() ? "Quản trị — toàn quyền" : "Ba Mẹ — bật/tắt mạng, hẹn giờ, cho dùng thêm, khoá máy" + (CAMERA_ON ? " & xem Camera" : "")}</div></div><span></span></div><button class="btn red block" id="lo2" style="margin-top:12px">${I.out}Đăng xuất</button><p class="meta" style="margin-top:12px">App tự khoá sau 15 phút không dùng. Mở lại bằng khuôn mặt, vân tay hoặc mã PIN.</p></div>
+  return header(isAdmin() ? "Cài đặt" : "Tài khoản") + setCols(`<div class="card"><div class="card-h"><h2>Tài khoản đang dùng</h2></div><div class="row" style="cursor:default"><span class="av round" style="background:var(--pri)">${esc(ini(S.me.name))}</span><div><div class="nm">${esc(S.me.name)}</div><div class="meta">${isAdmin() ? "Quản trị — toàn quyền" : "Ba Mẹ — bật/tắt mạng, hẹn giờ, cho dùng thêm, khoá máy" + (CAMERA_ON ? " & xem Camera" : "")}</div></div><span></span></div><button class="btn red block" id="lo2" style="margin-top:12px">${I.out}Đăng xuất</button><p class="meta" style="margin-top:12px">App tự khoá sau 15 phút không dùng. Mở lại bằng khuôn mặt, vân tay hoặc mã PIN.</p></div>
   ${isAdmin() ? `<div class="card"><div class="card-h"><h2>Mã PIN</h2></div><p class="meta" style="margin-bottom:12px">Nên đổi PIN khác năm sinh để các em không đoán được.</p><div id="acc" class="list"><div class="meta">Đang tải…</div></div></div>` : ""}
   ${typeof fidCard === "function" ? fidCard() : ""}
-  <div class="card"><div class="card-h"><h2>Cài lên màn hình chính</h2></div><p class="meta">iPhone: Safari → Chia sẻ → <b>Thêm vào MH chính</b>. Android: Chrome → ⋮ → <b>Cài đặt ứng dụng</b>. Mở như app, toàn màn hình.</p></div></div>`;
+  <div class="card"><div class="card-h"><h2>Cài lên màn hình chính</h2></div><p class="meta">iPhone: Safari → Chia sẻ → <b>Thêm vào MH chính</b>. Android: Chrome → ⋮ → <b>Cài đặt ứng dụng</b>. Mở như app, toàn màn hình.</p></div>`);
+}
+// Chia các thẻ thành 2 cột xen kẽ (1-3 | 2-4) để 2 cột cao gần bằng nhau; CSS .set-grid lo phần còn lại
+function setCols(html) {
+  const t = document.createElement("template"); t.innerHTML = html;
+  const cards = [...t.content.children];
+  const col = (k) => `<div class="set-col">${cards.filter((_, i) => i % 2 === k).map((c) => c.outerHTML).join("")}</div>`;
+  return `<div class="set-grid">${col(0)}${col(1)}</div>`;
 }
 async function loadAccounts() {
   try { const { users } = await api("/accounts"); const el = $("#acc"); if (!el) return;

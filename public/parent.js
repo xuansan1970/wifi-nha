@@ -144,7 +144,7 @@ function limitSheet(name) {
   const grp = wifiGroups().find((g) => g.name === name);
   const draw = () => {
     sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.wifi}</span><div class="t"><h3>Giờ dùng “${esc(name)}”</h3><p>WiFi chỉ phát trong các khung giờ dưới đây. Áp dụng cho mọi tầng.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
-      <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="len" ${f.enabled ? "checked" : ""}><div><div><b>Bật giới hạn giờ</b></div><div class="meta" style="font-size:12px">Tắt ô này = WiFi dùng tự do cả ngày</div></div></label>
+      <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="len" ${f.enabled ? "checked" : ""}><div><div><b>Bật giới hạn giờ</b></div><div class="meta">Tắt ô này = WiFi dùng tự do cả ngày</div></div></label>
       <div class="field"><label class="lbl">1. Ngày áp dụng</label><div class="opts" id="ldp">${DAY_PRESET.map(([l, d], i) => `<button class="opt ${f.days.join() === d.join() ? "on" : ""}" data-dp="${i}">${l}</button>`).join("")}</div>
         <div class="opts" id="ldy" style="margin-top:8px">${DAY_ORDER.map((d) => `<button class="opt ${f.days.includes(d) ? "on" : ""}" data-d="${d}" style="min-width:46px">${DAYS[d]}</button>`).join("")}</div>
         <div class="hint">Ngày không chọn thì WiFi dùng tự do cả ngày.</div></div>

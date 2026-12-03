@@ -23,7 +23,8 @@ const NEWS = [
   { g: "bao-mat", ic: "user", c: "#E0469B", title: "Tài khoản & bảo mật", items: [
     { id: "n2-faceid", date: "24/11/2026", text: "Mở app bằng khuôn mặt: bật ở Cài đặt → “Bật trên máy này”. Để máy 15 phút không dùng, app tự khoá." },
   ] },
-  { g: "dien-thoai", ic: "phone", c: "#12B5A8", title: "Giao diện điện thoại", items: [
+  { g: "dien-thoai", ic: "phone", c: "#12B5A8", title: "Giao diện", items: [
+    { id: "n6-chuan-hoa", date: "03/12/2026", text: "Chữ, khoảng cách và nút bấm đồng đều trên mọi màn hình: chữ rõ hơn, nút to dễ bấm hơn, không còn ô trống thừa hay chữ bị cắt “…”." },
     { id: "n2-5-tab", date: "28/11/2026", text: "5 mục ở thanh dưới: Mạng · WiFi · Chặn · Thiết bị · Thêm. Mỗi mục một việc, dễ tìm." },
   ] },
   { g: "thiet-bi", ic: "tv", c: "#FF8A1F", title: "Thiết bị", items: [

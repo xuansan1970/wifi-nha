@@ -1,0 +1,73 @@
+/* ============================================================
+   polish.css — lớp chuẩn hoá cuối cùng (nạp SAU mọi file CSS khác)
+   Mục tiêu: 1 hệ thống chữ, 1 hệ thống khoảng cách, vùng bấm ≥44px,
+   thẻ cạnh nhau không để trống thừa. Sửa giao diện về sau: dùng biến ở đây.
+   ============================================================ */
+:root{
+  --fs-xs:12px;   /* nhãn phụ, chip, ngày giờ, tiêu đề cột bảng */
+  --fs-sm:13px;   /* mô tả, meta, nút nhỏ, nhãn ô nhập */
+  --fs-md:15px;   /* chữ chính, tên dòng, nút thường */
+  --fs-lg:17px;   /* tiêu đề thẻ */
+  --fs-xl:22px;   /* tiêu đề bảng bật lên, số phụ, trạng thái lớn (điện thoại) */
+  --fs-2xl:28px;  /* tiêu đề trang, số KPI, trạng thái lớn */
+  --lh-text:1.5; --lh-title:1.3; --lh-num:1.15;
+}
+@media (max-width:719px){:root{--fs-2xl:22px}}
+
+/* ---------- Độ đậm: chỉ 400 / 600 / 800 ---------- */
+b,strong{font-weight:600}
+
+/* ---------- 2XL: tiêu đề trang + số lớn ---------- */
+.top h1,.login h1{font-size:var(--fs-2xl);font-weight:800;line-height:1.2}
+.kpi .n,.dash .kpi .n,.net-st,.dash .net-st,.pz-st{font-size:var(--fs-2xl);font-weight:800;line-height:var(--lh-num)}
+
+/* ---------- XL ---------- */
+.sheet-h h3{font-size:var(--fs-xl);font-weight:800;line-height:1.25}
+.stats b,.kind b,.ss-cd{font-size:var(--fs-xl);font-weight:800;line-height:var(--lh-num)}
+
+/* ---------- LG: tiêu đề thẻ ---------- */
+.card-h h2,.rt-h b,.person-h b,.news-t,.pz-key b,.brand b{font-size:var(--fs-lg);font-weight:600;line-height:var(--lh-title)}
+@media (max-width:719px){.mtop b{font-size:var(--fs-lg);font-weight:600}}
+
+/* ---------- MD: chữ chính ---------- */
+.row .nm,.simple .row .nm,.empty b,.cam-h b,.ss-h,.ss-t{font-size:var(--fs-md);font-weight:600}
+.log-t,.news-i p,.alert,.chk,.simple{font-size:var(--fs-md);font-weight:400;line-height:var(--lh-text)}
+.btn,.btn.lg,.simple .btn,.opt,.dev-iot summary,.nav,.tn{font-size:var(--fs-md);font-weight:600}
+
+/* ---------- SM: mô tả, nút nhỏ ---------- */
+.meta,.meta.sch,.card-h small,.top .sub,.empty,.sheet-h p,.kv,.tbl,.lim-win span,.kind span:last-child,
+.pz-key small,.cam-box,.login .sub,.login .err,.hint,.field .hint,.dash .pz-card .hint{font-size:var(--fs-sm);font-weight:400;line-height:var(--lh-text)}
+.lbl,.field>label,.kpi .l,.btn.sm,.simple .btn.sm,.seg button,.cam-bar .btn,.simple .cam-bar .btn,.ss-more summary,.me b,.toast{font-size:var(--fs-sm);font-weight:600}
+.kv dd{font-weight:600}
+
+/* ---------- XS: nhãn phụ ---------- */
+.chip,.tbl th,.news-d,.kpi .d,.stats span,.chk small,.brand small,.me small,.lim-ax,.days span,.ss-m,.pz-now{font-size:var(--fs-xs);line-height:var(--lh-text)}
+.chip,.tbl th,.days span,.pz-now{font-weight:600}
+.brand small,.me small,.news-d,.kpi .d,.stats span,.chk small,.lim-ax,.ss-m{font-weight:400}
+@media (max-width:719px){.empty{font-size:var(--fs-sm)}.empty b{font-size:var(--fs-md)}.tabbar button{font-size:var(--fs-xs)}}
+
+/* ---------- Khoảng cách: 1 nhịp duy nhất (16 máy tính/tablet, 12 điện thoại) ---------- */
+.grid,.stack,.dev-grid,.log-days,.news{gap:var(--gap)}
+@media (max-width:719px){.g4{gap:var(--gap)}}
+.dash .net{padding:20px}
+.alert{margin-bottom:var(--gap)}
+
+/* ---------- Vùng bấm ≥44px (phần nhìn thấy giữ gọn, vùng bấm nới ra) ---------- */
+.btn,.opt{height:44px}
+.btn.sm,.seg button{position:relative}
+.btn.sm::before,.seg button::before,.sw::before{content:"";position:absolute;inset:-5px -2px}
+.sw::before{inset:-8px -4px}
+
+/* ---------- Không cắt chữ khi còn chỗ: tối đa 2 dòng ---------- */
+.row .meta.nowrap,.row .meta{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* ---------- Thẻ cạnh nhau: không để trống thừa ---------- */
+/* Thẻ cuối cột phải trang đầu (vd. Gia đình): ô trống giãn kín thẻ, nội dung căn giữa */
+.d-stack>.card:last-child{display:flex;flex-direction:column}
+.d-stack>.card:last-child>.empty:last-child{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center}
+/* Thẻ trong lưới 2–3 cột: cao bằng nhau, nút hành động luôn nằm đáy thẻ, thẳng hàng giữa các thẻ */
+.grid>.card,.dash .d-4>.card,.dev-grid>.card{display:flex;flex-direction:column}
+.grid>.card>:last-child:is(.btn,.opts,.foot,div:has(>.btn)),.dash .d-4>.card>:last-child{margin-top:auto}
+.dev-grid{align-items:stretch}
+/* Nhật ký: 1 cột (các ngày dài ngắn rất khác nhau, 2 cột luôn hở) */
+.log-days{grid-template-columns:minmax(0,1fr)}
