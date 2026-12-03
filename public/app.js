@@ -321,7 +321,7 @@ function vHome() {
     ${kpi(I.clock, "Hẹn giờ", S.d.rules.filter((r) => r.enabled).length, "lịch đang bật", "var(--f2)")}
   </div></div>
   <div class="d-8">${netHero()}</div><div class="d-8">${sceneKeys()}</div><div class="d-4 d-tall">${timerCard()}</div>
-  ${dashPair(`<div class="d-stack">${appBlockCard()}${liveCard()}</div>`, `<div class="d-stack">${wifiHomeCard()}${familyMini() || `<div class="card"><div class="card-h"><h2>Gia đình</h2></div><div class="empty">Chưa có thành viên</div></div>`}</div>`)}
+  ${dashPair(`<div class="d-stack">${appBlockCard()}${liveCard()}</div>`, `<div class="d-stack">${wifiHomeCard()}${familyHomeCard()}</div>`)}
   <div class="d-full"><div class="grid g3 routers">${R.map(routerCard).join("")}</div></div>
   </div>`;
 }
@@ -387,6 +387,8 @@ function blockedCard() {
     ${B.length ? `<div class="list fade-list">${B.map((b) => `<div class="row" data-dev="${b.mac}"><span class="av" style="background:var(--bad)">${kindIc(b.kind)}</span><div style="min-width:0"><div class="nm">${esc(b.name)}</div><div class="meta">${b.temp ? `Tự mở sau <b class="num">${left(b.temp.until)}</b>` : "Chặn đến khi mở"}${b.owner && person(b.owner) ? ` · ${esc(person(b.owner).name)}` : ""}</div></div><div class="rr"><button class="btn sm green" data-unblock-dev="${b.mac}">${I.unlock}<span class="lbl">Mở</span></button></div></div>`).join("")}</div>`
     : `<div class="empty"><b>Không có máy nào bị bóp mạng</b>Bấm vào một thiết bị để bóp mạng hoặc giới hạn giờ.</div>`}</div>`;
 }
+// Thẻ Gia đình ở trang đầu: dùng chung cho tài khoản Xuân San và Ba Mẹ
+const familyHomeCard = () => familyMini() || `<div class="card"><div class="card-h"><h2>Gia đình</h2></div><div class="empty">Chưa có thành viên</div></div>`;
 function familyMini() {
   const ps = S.d.people;
   if (!ps.length) return isAdmin() ? `<div class="card"><div class="card-h"><h2>Gia đình</h2></div><div class="empty"><b>Chưa có thành viên</b>Thêm các em và gán thiết bị để khoá mạng theo người.<br><br><button class="btn pri sm" data-go="family">${I.plus}Thêm thành viên</button></div></div>` : "";
@@ -398,7 +400,7 @@ function devRow(c, bs) {
   const iot = c.kind === "iot" || c.kind === "camera";
   return `<button class="row" data-dev="${c.mac}">
     <span class="av" style="background:${bs.has(c.mac) ? "var(--bad)" : iot ? "#94a3b8" : floorC(c.floor)}">${kindIc(c.kind)}</span>
-    <div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span>${c.guess ? '<span class="chip" style="height:20px;font-size:11px">đoán</span>' : ""}</div>
+    <div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span>${c.guess ? '<span class="chip" style="height:20px">đoán</span>' : ""}</div>
       <div class="meta nowrap">${p ? `<b style="color:${pColor(p)}">${esc(p.name)}</b> · ` : ""}${esc(c.kindVi)}${c.vendor ? " · " + esc(c.vendor) : ""} · ${c.wired ? "Có dây" : `${esc(c.ssid)} ${esc(c.band)} ${sig(c.rssi)}`}</div></div>
     <div class="rr">${bs.has(c.mac) ? '<span class="chip bad">Bóp mạng</span>' : `<span class="meta hide-m num">${bytes(c.traffic)}</span>`}${I.chev}</div></button>`;
 }
@@ -423,7 +425,7 @@ function devSheet(mac) {
       <dt>Online hôm nay</dt><dd>${dur(used)}</dd>
       <dt>MAC</dt><dd class="num">${fmtMac(mac)}</dd>
     </dl>
-    ${c?.random && isAdmin() ? `<div class="alert" style="font-size:13px">${I.alert}<div>Máy này dùng <b>MAC riêng tư</b> nên không đọc được hãng. Mẹo: tắt WiFi trên máy nghi ngờ → thiết bị biến mất khỏi danh sách là đúng máy. Trên iPhone tắt "Địa chỉ Wi-Fi riêng tư" cho mạng nhà để nhận diện ổn định.</div></div>` : ""}
+    ${c?.random && isAdmin() ? `<div class="alert">${I.alert}<div>Máy này dùng <b>MAC riêng tư</b> nên không đọc được hãng. Mẹo: tắt WiFi trên máy nghi ngờ → thiết bị biến mất khỏi danh sách là đúng máy. Trên iPhone tắt "Địa chỉ Wi-Fi riêng tư" cho mạng nhà để nhận diện ổn định.</div></div>` : ""}
     <div class="lbl">${b ? "Đang bị bóp mạng (1 Kbps)" : "Bóp mạng: vẫn thấy WiFi, mạng gần như đứng (VPN không lách được)"}</div>
     ${b ? `<button class="btn green lg block" id="dub">${I.unlock}Trả mạng lại ngay</button>` : blockOpts()}
     ${!(S.d.exempt || []).includes(mac) && !(S.d.kicked || []).includes(mac) ? `<button class="btn sm ghost" id="dkick" style="margin-top:10px;color:#B3261E">${I.x}Đá khỏi mạng (khi nói không nghe)</button>` : ""}
@@ -494,7 +496,7 @@ function vModem() {
   if (!isAdmin()) return "";
   return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Modem VNPT</h2></div>${VNPT_WIFI.map((n) => `<div class="row" style="cursor:default"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${I.wifi || ""}</span><div><div class="nm">${esc(n)}</div><div class="meta">Do modem nhà mạng phát — chưa bật/tắt từ xa được</div></div><span></span></div>`).join("")}<a class="btn block" href="http://192.168.1.1" target="_blank" rel="noopener" style="margin-top:12px">Mở trang modem (chỉ khi đang ở mạng nhà)</a></div>`;
 }
-function vWifiAll() { return header("WiFi & Hẹn giờ", `<button class="btn pri" id="wadd">${I.plus}<span>Tạo WiFi</span></button>`) + `<div class="dash" style="margin-bottom:16px">${dashPair(wifiHomeCard(), vModem()).replace('class="d-6"', 'class="d-8"').replace('class="d-6"', 'class="d-4"')}</div>` + `<div class="card-h" style="margin:4px 0 10px"><h2>Cấu hình từng router</h2></div>` + vWifi() + vRules(); }
+function vWifiAll() { return header("WiFi & Hẹn giờ", `<button class="btn pri" id="wadd">${I.plus}<span>Tạo WiFi</span></button>`) + `<div class="dash" style="margin-bottom:16px">${dashPair(wifiHomeCard(), vModem()).replaceAll('class="d-6"', 'class="d-full"')}</div>` + `<div class="card-h" style="margin:4px 0 10px"><h2>Cấu hình từng router</h2></div>` + vWifi() + vRules(); }
 function vWifi() {
   return `
   <div class="alert">${I.eye}<div>WiFi <b>ẩn</b> (IoT cho camera, hub…) vẫn hoạt động bình thường, chỉ không hiện khi dò WiFi. Tắt nhầm WiFi IoT sẽ làm camera mất kết nối.</div></div>
@@ -627,7 +629,7 @@ function ruleDesc(r) {
 }
 function vRules() {
   const R = S.d.rules;
-  return `<div class="card-h" style="margin:20px 0 10px"><h2 style="font-size:18px">Hẹn giờ nâng cao</h2><div class="grow"></div><button class="btn pri sm" id="radd">${I.plus}<span>Thêm lịch</span></button></div>` + `<div class="alert" style="background:var(--pri-soft);color:var(--text2)">${I.clock}<div>Lịch chạy trên máy chủ mỗi phút theo giờ Việt Nam — vẫn chạy khi điện thoại, MacBook tắt.</div></div>
+  return `<div class="card-h" style="margin:20px 0 10px"><h2>Hẹn giờ nâng cao</h2><div class="grow"></div><button class="btn pri sm" id="radd">${I.plus}<span>Thêm lịch</span></button></div>` + `<div class="alert" style="background:var(--pri-soft);color:var(--text2)">${I.clock}<div>Lịch chạy trên máy chủ mỗi phút theo giờ Việt Nam — vẫn chạy khi điện thoại, MacBook tắt.</div></div>
   ${routerSchedCard()}${R.length ? `<div class="grid g2 fade-list">${R.map((r) => { const [l, ic, c] = RT[r.type]; return `<div class="card" style="opacity:${r.enabled ? 1 : .55};display:flex;gap:14px;align-items:flex-start"><span class="floor-ic" style="background:${c}">${I[ic]}</span><div style="flex:1;min-width:0"><div style="font-size:22px;font-weight:800;letter-spacing:-.02em" class="num">${esc(ruleTime(r))}</div><div class="meta" style="margin:2px 0 8px">${esc(r.name)} · ${esc(ruleDesc(r))}</div><div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span class="${r.days.includes(d) ? "on" : ""}">${DAYS[d]}</span>`).join("")}</div></div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" data-rt="${r.id}"></button><div style="display:flex"><button class="btn ghost sm icon" data-re="${r.id}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-rd="${r.id}" aria-label="Xoá">${I.trash}</button></div></div></div>`; }).join("")}</div>`
     : `<div class="empty"><b>Chưa có lịch nào</b>Ví dụ: tắt WiFi phòng các em 23:00 → 6:00, khoá mạng giờ học, giới hạn 2 giờ chơi mỗi ngày, khởi động lại router 4:00 sáng.</div>`}`;

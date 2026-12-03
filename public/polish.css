@@ -71,3 +71,12 @@ b,strong{font-weight:600}
 .dev-grid{align-items:stretch}
 /* Nhật ký: 1 cột (các ngày dài ngắn rất khác nhau, 2 cột luôn hở) */
 .log-days{grid-template-columns:minmax(0,1fr)}
+/* Tên thiết bị dài: xuống tối đa 2 dòng thay vì cắt "…" */
+.row .nm{white-space:normal}
+.row .nm .ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* Thẻ nút bấm ở trang đầu: phần nút giãn lấp chiều cao còn dư (không để khoảng trống cuối thẻ) */
+.dash .pz-card{display:flex;flex-direction:column}
+.dash .pz-card>.pz-keys,.dash .pz-card>.pz-when{flex:1;grid-auto-rows:1fr;align-content:stretch}
+.dash .pz-when .opt{height:auto;min-height:48px}
+/* Thẻ tầng ở Thiết bị: dòng cuối luôn nằm đáy thẻ, thẳng hàng giữa 3 thẻ */
+.dev-grid>.card>:last-child{margin-top:auto}

@@ -76,7 +76,7 @@ function vParentHome() {
   return header(`Chào ${esc(S.me.name)}`) + `<div class="dash">
     ${gc ? `<div class="d-8">${sceneHero()}</div><div class="d-4">${gc}</div>` : `<div class="d-full">${sceneHero()}</div>`}
     <div class="d-8">${sceneKeys()}</div><div class="d-4">${timerCard()}</div>
-    ${dashPair(`<div class="d-stack">${appBlockCard()}${liveCard()}</div>`, wifiHomeCard())}</div>`;
+    ${dashPair(`<div class="d-stack">${appBlockCard()}${liveCard()}</div>`, `<div class="d-stack">${wifiHomeCard()}${familyHomeCard()}</div>`)}</div>`;
 }
 
 async function runScene(k, btn) {
@@ -165,7 +165,7 @@ function limitSheet(name) {
     $$("[data-wp]").forEach((b) => (b.onclick = () => { sync(); f.wins = JSON.parse(JSON.stringify(WIN_PRESET[+b.dataset.wp][1])); draw(); }));
     $$("[data-wx]").forEach((b) => (b.onclick = () => { sync(); f.wins.splice(+b.dataset.wx, 1); draw(); }));
     const items = wifiGroups().find((g) => g.name === name)?.items || [];
-    $("#pwshow").onclick = () => act($("#pwshow"), async () => { const r = await api("/wifi/secret", { body: { gid: items[0].r.gid, ssidId: items[0].s.id } }); $("#pwcur").innerHTML = `Mật khẩu đang dùng: <b style="user-select:all;font-size:16px">${esc(r.password || "(không có)")}</b>`; }).catch(() => {});
+    $("#pwshow").onclick = () => act($("#pwshow"), async () => { const r = await api("/wifi/secret", { body: { gid: items[0].r.gid, ssidId: items[0].s.id } }); $("#pwcur").innerHTML = `Mật khẩu đang dùng: <b style="user-select:all;font-size:17px">${esc(r.password || "(không có)")}</b>`; }).catch(() => {});
     $("#pwchg").onclick = () => passwordSheet(name, items);
     if ($("#wdelall")) $("#wdelall").onclick = () => deleteWifiAll(name, items, cur);
     $$("#lws input").forEach((x) => (x.onchange = () => { sync(); draw(); }));
