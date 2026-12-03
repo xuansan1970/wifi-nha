@@ -102,7 +102,7 @@ export default {
     }
     const res = await env.ASSETS.fetch(request)
     const h = new Headers(res.headers)
-    h.set("Content-Security-Policy", "frame-ancestors 'self' https://nha-minh.giadinhxuan.workers.dev")
+    h.set("Content-Security-Policy", "frame-ancestors 'self' https://xuan-san.giadinhxuan.workers.dev https://nha-minh.giadinhxuan.workers.dev")
     if (["/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/sw.js"].includes(url.pathname)) {
       h.set("Cache-Control", "no-cache, must-revalidate")
     }

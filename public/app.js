@@ -1321,7 +1321,7 @@ setInterval(verCheck, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) verCheck(); });
 
 /* ---------- Cầu nối app tổng Nhà Mình: trạng thái + đồng bộ Sáng/Tối ---------- */
-const HUB_ORIGIN = "https://nha-minh.giadinhxuan.workers.dev";
+const HUB_ORIGIN = (() => { try { const o = (location.ancestorOrigins && location.ancestorOrigins[0]) || new URL(document.referrer).origin; return o === "https://xuan-san.giadinhxuan.workers.dev" ? o : "https://nha-minh.giadinhxuan.workers.dev"; } catch { return "https://nha-minh.giadinhxuan.workers.dev"; } })(); // mở trong trang tổng Xuân San (/ninesouth) hoặc link cũ Nhà Ninesouth
 let hubLast = "";
 function toHub(line, tone, alert) {
   if (window.parent === window) return;
