@@ -219,10 +219,7 @@ async function handle(req: Request): Promise<Response> {
     if (path === "/users" && m === "GET") return json({ users: await publicUsers() })
     if (path === "/login" && m === "POST") {
       const ip = req.headers.get("cf-connecting-ip") ?? "?"
-      // 03/12/2026 anh San chọn bỏ PIN cho tài khoản của mình: {open:true} vào thẳng tài khoản quản trị (tắt: bỏ OPEN_SAN trong wrangler.toml)
-      const r = body.open === true && envGet("OPEN_SAN") === "1"
-        ? { user: (await allUsers()).find((u: any) => u.role === "admin"), error: "Chưa có tài khoản quản trị" }
-        : await login(String(body.uid ?? ""), String(body.pin ?? ""), ip)
+      const r = await login(String(body.uid ?? ""), String(body.pin ?? ""), ip)
       if (!r.user) {
         await addLog([{ t: Date.now(), ok: false, by: body.uid === "bame" ? "Ba Mẹ" : "Đăng nhập", role: body.uid === "bame" ? "parent" : "admin", ip, dev: (req.headers.get("user-agent") ?? "").slice(0, 120), text: `Nhập sai PIN tài khoản ${body.uid === "bame" ? "Ba Mẹ" : String(body.uid).slice(0, 20)} (IP ${ip})` }])
         return json({ error: r.error }, 401)
