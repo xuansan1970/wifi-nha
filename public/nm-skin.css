@@ -105,3 +105,6 @@
   .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 }
 .embed .mtop{background:none!important;box-shadow:none!important}
+/* Công tắc đang bật = xanh lá cả sáng lẫn tối (03/12: trước đây quy tắc nền tối đè mất màu bật) */
+.sw.on,:root[data-theme="dark"] .sw.on{background:#34C759}
+:root[data-theme="dark"] .sw.on{background:#30D158}
