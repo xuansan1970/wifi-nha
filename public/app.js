@@ -234,7 +234,7 @@ function shell() {
       ${T.map(([k, l, ic]) => `<button class="nav ${S.tab === k ? "on" : ""}" data-tab="${k}" data-tip="${l}">${I[ic]}<span>${l}</span>${tabBadge(k, blockedN)}</button>`).join("")}
       <div class="grow"></div>
       ${isAdmin() ? `<button class="nav" id="bell" data-tip="Thông báo">${I.bell}<span>Thông báo</span>${S.d?.notif?.unread ? `<span class="badge">${S.d.notif.unread}</span>` : ""}</button>` : ""}
-      <button class="nav" id="themeBtn" data-tip="Giao diện">${getTheme() === "dark" ? I.sun : I.moon}<span>${getTheme() === "dark" ? "Chế độ Sáng" : "Chế độ Tối"}</span></button>
+      <button class="nav" id="themeBtn" data-tip="Giao diện">${getTheme() === "dark" ? I.sun : I.moon}<span>${getTheme() === "dark" ? "Giao diện Sáng" : "Giao diện Tối"}</span></button>
       <div class="me"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${esc(ini(S.me.name))}</span><div><b>${esc(S.me.name)}</b><small>${isOwner() ? "Quản trị" : "Ba Mẹ · toàn quyền"}</small></div><button class="btn ghost sm icon" id="lo" title="Đăng xuất">${I.out}</button></div>
     </aside>
     <div>
@@ -1346,7 +1346,7 @@ function applyTheme(t, notifyHub = false) {
     try { window.parent.postMessage({ type: "nhaminh:theme", theme: next }, HUB_ORIGIN); } catch {}
   }
   const b1 = $("#themeBtn"), b2 = $("#themeBtn2");
-  if (b1) b1.innerHTML = `${next === "dark" ? I.sun : I.moon}<span>${next === "dark" ? "Chế độ Sáng" : "Chế độ Tối"}</span>`;
+  if (b1) b1.innerHTML = `${next === "dark" ? I.sun : I.moon}<span>${next === "dark" ? "Giao diện Sáng" : "Giao diện Tối"}</span>`;
   if (b2) b2.innerHTML = next === "dark" ? I.sun : I.moon;
 }
 function toggleTheme() { applyTheme(getTheme() === "dark" ? "light" : "dark", true); }

@@ -1,5 +1,5 @@
 // Service worker: giữ khung app để mở nhanh & mở được khi mạng chập chờn. Không cache API.
-const C = "wn-v89";
+const C = "wn-v90";
 const SHELL = ["/", "/app.css", "/ios.css?v=8", "/ios-sa.js?v=1", "/app.js", "/faceid.js", "/news.js", "/parent.css", "/parent.js", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/nm-glass.css", "/nm-skin.css", "/layout.css", "/polish.css", "/nm-fx.js", "/icon.svg", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

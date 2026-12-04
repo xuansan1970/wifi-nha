@@ -89,3 +89,22 @@ b,strong{font-weight:600}
 .pz-seg{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:hidden}
 /* Một font duy nhất: số (dung lượng, giờ, IP) dùng cùng font với chữ, chỉ giữ chữ số đều bề rộng để thẳng cột */
 .num,code,kbd,samp{font-family:var(--font);font-variant-numeric:tabular-nums}
+
+/* ---------- sửa layout 04/12/2026 ---------- */
+/* Bàn phím PIN: phím Xoá và ⌫ có khung giống phím số */
+.keypad .k-ghost{background:var(--nm-raise2);border:1px solid var(--nm-line);box-shadow:var(--nm-inset);font-size:15px;color:var(--text,inherit)}
+/* Ô nhập trong bảng (Tạo WiFi mới…) thấy rõ trên nền tối */
+:root[data-theme="dark"] .sheet .inp{background-color:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24)}
+:root[data-theme="dark"] .sheet .inp::placeholder{color:rgba(235,235,245,.45)}
+/* "Tầng trệt   Router Tret" không dính chữ */
+.chk small{padding-left:10px}
+/* Ô chọn router trong bảng: ô tích, tên tầng, tên router xếp hàng ngang có khoảng cách */
+.field .chk,.sheet .chk{display:flex;align-items:center;gap:10px}
+.field .chk small,.sheet .chk small{margin-left:auto}
+/* Hàng chip lọc + nút chuyển "Thiết bị / Các con": không lộ thanh cuộn */
+.chips,.seg,.filters,.pills{scrollbar-width:none}
+.chips::-webkit-scrollbar,.seg::-webkit-scrollbar,.filters::-webkit-scrollbar,.pills::-webkit-scrollbar{display:none}
+/* Điện thoại: 4 nút lọc (Tất cả · Đang dùng mạng · Camera & IoT · Đang chặn) xếp lưới 2×2, không cắt chữ */
+@media (max-width:480px){.seg.dev-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.seg.dev-seg button{padding:0 8px}}
+/* Chừa chỗ cho thanh tab nổi ở mọi tab */
+@media (max-width:899px){body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}}
