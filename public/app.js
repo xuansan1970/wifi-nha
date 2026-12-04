@@ -1302,10 +1302,7 @@ async function boot() {
 (async () => {
   // chờ nạp xong mọi file JS (parent.js, appblock.js…) rồi mới vẽ, tránh lỗi "abGameState is not defined"
   if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
-  try { const r = await api("/me"); S.me = r.me; boot(); } catch {
-    // 03/12/2026: tài khoản Xuân San không cần PIN — tự vào thẳng; máy chủ tắt chế độ này thì hiện màn PIN như cũ
-    if (!S.me) try { const r = await api("/login", { body: { open: true } }); S.me = r.me; localStorage.setItem("wn_uid", r.me.uid); boot(); } catch { renderLogin(); }
-  }
+  try { const r = await api("/me"); S.me = r.me; boot(); } catch { if (!S.me) renderLogin(); }
 })();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Tự tải lại khi app có bản mới (mọi tài khoản, mọi máy): so số phiên bản trong /sw.js mỗi 2 phút và mỗi lần mở lại app.
