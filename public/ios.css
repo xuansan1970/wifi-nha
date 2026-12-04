@@ -13,3 +13,7 @@
 html.sa,html.sa body{height:var(--app-h);overflow:hidden;overscroll-behavior:none}
 html.sa body{position:relative;margin:0;transform:translateZ(0)}
 html.sa #sa-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+
+/* sa-fix v5: body never taller than screen; tab bar anchored to screen height */
+html.sa body{min-height:0!important;max-height:var(--app-h);box-sizing:border-box;padding:0!important}
+html.sa .tabbar.tabbar.tabbar{bottom:auto;top:calc(var(--app-h) - 83px)}
