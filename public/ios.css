@@ -18,7 +18,7 @@ html.sa #sa-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-
 html.sa body{min-height:0!important;max-height:var(--app-h);box-sizing:border-box;padding:0!important}
 /* WiFi Nhà mở từ icon: thanh tab nằm trên cùng, ngay dưới thanh tiêu đề (iOS báo sai chiều cao nên không bám đáy được) */
 html.sa .mtop{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}
-html.sa .tabbar.tabbar.tabbar{position:absolute;bottom:auto;top:calc(env(safe-area-inset-top) + 52px);height:48px;padding:3px}
+html.sa .tabbar.tabbar.tabbar{position:fixed;bottom:auto;top:calc(env(safe-area-inset-top) + 52px);height:48px;padding:3px}
 html.sa .tabbar.tabbar.tabbar button{width:84px;flex-basis:84px;gap:1px;font-size:10px}
 html.sa .tabbar.tabbar.tabbar button svg{width:21px;height:21px}
 html.sa .main{padding-top:60px!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
