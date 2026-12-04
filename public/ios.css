@@ -16,4 +16,6 @@ html.sa #sa-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-
 
 /* sa-fix v5: body never taller than screen; tab bar anchored to screen height */
 html.sa body{min-height:0!important;max-height:var(--app-h);box-sizing:border-box;padding:0!important}
-html.sa .tabbar.tabbar.tabbar{bottom:auto;top:calc(var(--app-h) - 83px)}
+/* WiFi Nhà mở từ icon: thanh tab nằm trên cùng, ngay dưới thanh tiêu đề (iOS báo sai chiều cao nên không bám đáy được) */
+html.sa .tabbar.tabbar.tabbar{position:absolute;bottom:auto;top:calc(env(safe-area-inset-top) + 72px)}
+html.sa .main{padding-top:82px!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
