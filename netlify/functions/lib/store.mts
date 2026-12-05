@@ -111,7 +111,10 @@ export async function getJSON<T>(key: string, fb: T): Promise<T> {
 export async function setJSON(key: string, v: any) {
   const d = DO()
   if (d) {
-    readCache.getStore()?.set(key, copy(v))
+    const rc = readCache.getStore()
+    // Trong lượt chạy đã biết giá trị hiện tại mà ghi lại y hệt: bỏ qua, khỏi tốn 1 lượt gọi Durable Object
+    if (rc?.has(key) && JSON.stringify(rc.get(key)) === JSON.stringify(v)) return
+    rc?.set(key, copy(v))
     return d.put(key, v)
   }
   const kv = (globalThis as any).__CF_KV

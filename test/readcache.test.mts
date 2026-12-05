@@ -39,6 +39,17 @@ test("sửa object đã đọc không làm bẩn bộ nhớ; ghi rồi đọc l�
   assert.equal(m.has("family"), false)
 })
 
+test("ghi lại y hệt giá trị đang có: không gọi DO", async () => {
+  const { calls } = fakeDO()
+  await withReadCache(async () => {
+    const f: any = await getJSON("family", null)
+    await setJSON("family", f)
+    await setJSON("family", { rules: [1] })
+    await setJSON("family", { rules: [9] })
+  })
+  assert.equal(calls.put, 1)
+})
+
 test("ngoài lượt chạy: không nhớ, mỗi lần đọc đều hỏi DO", async () => {
   const { calls } = fakeDO()
   await getJSON("family", null); await getJSON("family", null)
