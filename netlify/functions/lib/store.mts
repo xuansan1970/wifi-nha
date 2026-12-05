@@ -1,4 +1,12 @@
 import { getStore } from "@netlify/blobs"
+import { AsyncLocalStorage } from "node:async_hooks"
+
+// Bộ nhớ đọc theo TỪNG lượt chạy (1 request hoặc 1 nhịp hẹn giờ): cùng 1 key chỉ hỏi Durable Object 1 lần, các lần sau lấy bản trong lượt.
+// 05/12/2026: mỗi nhịp 5 phút hỏi DO vài chục lần lẻ → ~20 nghìn lượt gọi/ngày, đủ làm cạn hạn mức 1 triệu/tháng của gói Paid.
+// Phạm vi chỉ trong 1 lượt chạy nên không có chuyện máy này thấy dữ liệu cũ của máy khác. Luôn trả bản sao để code sửa object không làm bẩn bộ nhớ.
+const readCache = new AsyncLocalStorage<Map<string, any>>()
+export const withReadCache = <T,>(fn: () => Promise<T>): Promise<T> => readCache.run(new Map(), fn)
+const copy = (v: any) => (v === undefined || v === null ? v : structuredClone(v))
 
 export const envGet = (name: string): string | undefined =>
   (globalThis as any).__CF_ENV?.[name] ??
@@ -60,7 +68,7 @@ type AuditDO = { auditAdd(rows: any[]): Promise<void>; auditList(limit: number, 
 type VerDO = { versions(k: string, withData?: boolean): Promise<any[]>; versionGet(id: number): Promise<{ k: string; value: any } | null>; del(k: string): Promise<void> }
 export const listVersions = (key: string, withData = false) => ((globalThis as any).__CF_DO as VerDO).versions(key, withData)
 export const getVersion = (id: number) => ((globalThis as any).__CF_DO as VerDO).versionGet(id)
-export const delKey = (key: string) => ((globalThis as any).__CF_DO as VerDO).del(key)
+export const delKey = (key: string) => (readCache.getStore()?.delete(key), ((globalThis as any).__CF_DO as VerDO).del(key))
 export const auditAdd = async (rows: any[]) => void (await ((globalThis as any).__CF_DO as AuditDO | undefined)?.auditAdd(rows))
 export const auditList = (limit: number, beforeId = 0) => ((globalThis as any).__CF_DO as AuditDO).auditList(limit, beforeId)
 async function legacyGet<T>(key: string): Promise<T | null> {
@@ -76,11 +84,15 @@ async function legacyGet<T>(key: string): Promise<T | null> {
 export async function getJSON<T>(key: string, fb: T): Promise<T> {
   const d = DO()
   if (d) {
+    const rc = readCache.getStore()
+    if (rc?.has(key)) { const c = rc.get(key); return (c === undefined || c === null ? fb : copy(c)) as T }
     const v = await d.get(key)
+    rc?.set(key, copy(v))
     if (v !== undefined && v !== null) return v as T
     const old = await legacyGet<T>(key).catch(() => null)
     if (old !== null) {
       await d.put(key, old)
+      rc?.set(key, copy(old))
       return old
     }
     return fb
@@ -98,7 +110,10 @@ export async function getJSON<T>(key: string, fb: T): Promise<T> {
 
 export async function setJSON(key: string, v: any) {
   const d = DO()
-  if (d) return d.put(key, v)
+  if (d) {
+    readCache.getStore()?.set(key, copy(v))
+    return d.put(key, v)
+  }
   const kv = (globalThis as any).__CF_KV
   if (kv) {
     await safeKvPut(kv, key, JSON.stringify(v))

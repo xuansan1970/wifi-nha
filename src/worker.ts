@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers"
 import apiHandler from "../netlify/functions/api.mts"
 import tickHandler from "../netlify/functions/tick.mts"
+import { withReadCache } from "../netlify/functions/lib/store.mts"
 
 export interface Env {
   KV: any
@@ -94,11 +95,11 @@ export default {
     // Nhịp "extra" do chính Worker gọi qua binding SELF (xem scheduled); người ngoài gọi không có x-tick đúng → 404
     if (url.pathname === "/__tick-extra") {
       if (request.method !== "POST" || !env.APP_SECRET || request.headers.get("x-tick") !== env.APP_SECRET) return new Response("Not found", { status: 404 })
-      await tickHandler("extra")
+      await withReadCache(() => tickHandler("extra"))
       return new Response(null, { status: 204 })
     }
     if (url.pathname.startsWith("/api/")) {
-      return apiHandler(request)
+      return withReadCache(() => apiHandler(request))
     }
     const res = await env.ASSETS.fetch(request)
     const h = new Headers(res.headers)
@@ -112,11 +113,11 @@ export default {
     initEnv(env)
     ctx.waitUntil(
       (async () => {
-        await tickHandler("main")
+        await withReadCache(() => tickHandler("main"))
         // nhịp extra chạy trong 1 lượt gọi riêng (trần lượt gọi mạng riêng); không có binding thì chạy chung như cũ
         if (env.SELF && env.APP_SECRET)
           await env.SELF.fetch("https://self/__tick-extra", { method: "POST", headers: { "x-tick": env.APP_SECRET } }).catch((e: any) => console.error("tick-extra", e))
-        else await tickHandler("extra")
+        else await withReadCache(() => tickHandler("extra"))
       })(),
     )
   },
