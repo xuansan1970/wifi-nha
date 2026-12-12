@@ -62,7 +62,10 @@ const DAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const ini = (n) => String(n || "?").trim().split(/\s+/).map((w) => w[0]).slice(-2).join("").toUpperCase();
 
 /* ---------- Trạng thái ---------- */
-const S = { me: null, d: null, tab: "home", q: "", floor: "all", busy: false, log: [], inv: null, at: 0, err: null, lastHidden: 0, lastAct: Date.now(), cam: { loading: false, gatewayUrl: "", streams: [], pcs: {}, recs: {}, muted: {}, error: null, alarmOn: false } };
+// Mốc thao tác cuối lưu theo máy: tải lại trang / mở lại app KHÔNG tính là "đang dùng" nên không tự gia hạn phiên.
+const actGet = () => { try { return +localStorage.getItem("wn_act") || 0; } catch { return 0; } };
+const actSet = () => { S.lastAct = Date.now(); try { localStorage.setItem("wn_act", String(S.lastAct)); } catch {} };
+const S = { me: null, d: null, tab: "home", q: "", floor: "all", busy: false, log: [], inv: null, at: 0, err: null, lastHidden: 0, lastAct: actGet(), cam: { loading: false, gatewayUrl: "", streams: [], pcs: {}, recs: {}, muted: {}, error: null, alarmOn: false } };
 // Công tắc chức năng xem camera: false = tạm gỡ (giữ nguyên code). Bật lại: đổi thành true và đặt biến CAM_ENABLED=1 ở backend
 const CAMERA_ON = false;
 const noCam = (a) => (CAMERA_ON ? a : a.filter((t) => (Array.isArray(t) ? t[0] : t) !== "cameras"));
@@ -172,7 +175,7 @@ function startPolling() {
 // Tự thoát sau 15 phút không thao tác (mọi tài khoản). Server cũng tự hết phiên — xem api.mts.
 const IDLE_MS = 15 * 60000;
 const idleTooLong = () => Date.now() - S.lastAct > IDLE_MS;
-["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, () => { S.lastAct = Date.now(); }, { capture: true, passive: true }));
+["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, actSet, { capture: true, passive: true }));
 setInterval(() => { if (S.me && idleTooLong()) lockNow(); }, 30000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { S.lastHidden = Date.now(); return; }
@@ -206,7 +209,7 @@ async function renderLogin(pre) {
     $$("[data-k]").forEach((b) => (b.onclick = () => key(b.dataset.k)));
     if (typeof fidBindLogin === "function") fidBindLogin((me) => done(me, me.role === "admin" ? me.uid : "bame"), draw);
   };
-  const done = (me, u) => { localStorage.setItem("wn_uid", u); S.lastAct = Date.now(); S.me = me; S.tab = "home"; S._unread = null; document.removeEventListener("keydown", kb); boot(); };
+  const done = (me, u) => { localStorage.setItem("wn_uid", u); actSet(); S.me = me; S.tab = "home"; S._unread = null; document.removeEventListener("keydown", kb); boot(); };
   const key = async (k) => {
     if (k === "c") pin = ""; else if (k === "b") pin = pin.slice(0, -1); else if (pin.length < 8) pin += k;
     $$("#pb i").forEach((x, i) => x.classList.toggle("f", i < pin.length));
@@ -1304,7 +1307,7 @@ async function boot() {
 (async () => {
   // chờ nạp xong mọi file JS (parent.js, appblock.js…) rồi mới vẽ, tránh lỗi "abGameState is not defined"
   if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
-  try { const r = await api("/me"); S.me = r.me; boot(); } catch { if (!S.me) renderLogin(); }
+  try { const r = await api("/me"); S.me = r.me; if (idleTooLong()) { lockNow(); return; } boot(); } catch { if (!S.me) renderLogin(); }
 })();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Tự tải lại khi app có bản mới (mọi tài khoản, mọi máy): so số phiên bản trong /sw.js mỗi 2 phút và mỗi lần mở lại app.

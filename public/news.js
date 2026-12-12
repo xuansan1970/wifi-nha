@@ -21,6 +21,7 @@ const NEWS = [
     { id: "n2-may-tinh", date: "28/11/2026", text: "Trên máy tính, các ô xếp cạnh nhau, thấy hết một lần. Mở trong Nhà Mình thì menu nằm ngang phía trên." },
   ] },
   { g: "bao-mat", ic: "user", c: "#E0469B", title: "Tài khoản & bảo mật", items: [
+    { id: "n7-khoa-15p", date: "12/12/2026", text: "Khoá 15 phút chặt hơn: để máy yên 15 phút là app tự khoá, kể cả khi app tự tải lại hay mở lại. Ví dụ: Ba xem xong để máy đó, 15 phút sau ai cầm lên cũng phải nhập mã PIN. Lần đầu sau cập nhật, mọi máy nhập lại PIN một lần." },
     { id: "n2-faceid", date: "24/11/2026", text: "Mở app bằng khuôn mặt: bật ở Cài đặt → “Bật trên máy này”. Để máy 15 phút không dùng, app tự khoá." },
   ] },
   { g: "dien-thoai", ic: "phone", c: "#12B5A8", title: "Giao diện", items: [
