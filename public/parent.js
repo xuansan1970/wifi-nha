@@ -57,7 +57,7 @@ function timerCard() {
     <div class="lbl">Việc cần làm</div>
     <div class="seg pz-seg" id="pzs">${["off", "on"].map((k) => `<button class="${PT.scene === k ? "on" : ""}" data-ps="${k}">${SCENE_UI[k].s}</button>`).join("")}</div>
     <div class="lbl" style="margin-top:14px">Làm lúc nào</div>
-    <div class="pz-when">${[[30, "Sau 30 phút"], [60, "Sau 1 tiếng"], [120, "Sau 2 tiếng"]].map(([m, l]) => `<button class="opt" data-pm="${m}">${l}</button>`).join("")}<button class="opt" id="pzat">Chọn giờ…</button></div>
+    <div class="pz-when">${[[30, "Sau 30 phút"], [60, "Sau 1 giờ"], [120, "Sau 2 giờ"]].map(([m, l]) => `<button class="opt" data-pm="${m}">${l}</button>`).join("")}<button class="opt" id="pzat">Chọn giờ…</button></div>
     ${T.length ? `<div class="lbl" style="margin-top:16px">Đã hẹn</div><div class="list">${T.map((t) => `<div class="row" style="cursor:default;grid-template-columns:auto minmax(0,1fr) auto"><span class="av soft">${I[SCENE_UI[t.scene].ic]}</span><div style="min-width:0"><div class="nm" style="white-space:normal;display:block">${SCENE_UI[t.scene].s} · <span class="num">${hmVN(t.at)}</span> ${dayWord(t.at)}</div><div class="meta">${esc(t.by)} hẹn · còn ${left(t.at)}</div></div><button class="btn sm" data-pdel="${t.id}">Huỷ</button></div>`).join("")}</div>` : ""}
     <div class="hint" style="margin-top:10px">Có thể trễ vài phút so với giờ hẹn.</div></div>`;
 }
@@ -68,7 +68,7 @@ function grantCard() {
   if (!g && sc === "on" && !(n.rules || []).some((r) => r.enabled) && !(n.limits || []).some((l) => l.enabled)) return "";
   return `<div class="card pz-card"><div class="card-h"><h2>${g ? "Đang cho dùng thêm giờ" : "Cho dùng thêm giờ"}</h2></div>
     <div class="meta" style="margin:-6px 0 10px">${g ? `Còn ${left(g.until)} (đến ${hmVN(g.until)}). Hết giờ tự tắt lại như cũ.` : "Mở WiFi ngay, kể cả đang trong giờ nghỉ. Hết giờ tự tắt lại như cũ."}</div>
-    <div class="pz-when pz-3">${[[30, "30 phút"], [60, "1 tiếng"], [120, "2 tiếng"]].map(([m, l]) => `<button class="opt" data-grant="${m}">+${l}</button>`).join("")}${g ? `<button class="opt end" id="gend">Kết thúc ngay</button>` : ""}</div></div>`;
+    <div class="pz-when pz-3">${[[30, "30 phút"], [60, "1 giờ"], [120, "2 giờ"]].map(([m, l]) => `<button class="opt" data-grant="${m}">+${l}</button>`).join("")}${g ? `<button class="opt end" id="gend">Kết thúc ngay</button>` : ""}</div></div>`;
 }
 
 function vParentHome() {

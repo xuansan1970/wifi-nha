@@ -1,24 +1,26 @@
-/* Chuẩn iOS (skill chuan-thiet-ke-ui §15): thanh tab dưới Liquid Glass y thanh tab gốc của Apple.
-   Viên thuốc nổi giữa, cao 62pt, cách đáy 21pt, mỗi mục 94pt, icon 26pt + chữ 11pt, mục chọn nền viên thuốc. Chỉ đổi hình thức, không đổi chức năng. */
-.tabbar.tabbar.tabbar{position:fixed;left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:21px;width:max-content;max-width:calc(100% - 42px);height:62px;min-height:0;margin:0;
-  padding:4px;border:0;border-radius:999px;align-items:stretch;justify-content:center;gap:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,94px);
-  background:color-mix(in srgb,var(--nm-solid,#fff) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+/* Chuẩn iOS 27 Liquid Glass: thanh tab dưới nổi giữa, cao 62pt, chia đều các mục không tràn viền. */
+.tabbar.tabbar.tabbar{position:fixed;left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom,0px));width:min(410px,calc(100% - 24px));max-width:calc(100% - 24px);height:62px;min-height:0;margin:0;
+  padding:4px;border:0;border-radius:999px;align-items:stretch;justify-content:center;gap:2px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:hidden;
+  background:color-mix(in srgb,var(--nm-solid,#fff) 82%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
   box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),0 0 0 .5px color-mix(in srgb,var(--nm-ink,#1D1D1F) 16%,transparent),0 8px 28px -8px rgba(14,26,51,.22)}
-.tabbar.tabbar.tabbar button{flex:0 1 94px;width:94px;min-width:0;height:auto;min-height:0;margin:0;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  border:0;border-radius:999px;background:transparent;box-shadow:none;color:var(--nm-ink,#1D1D1F);font-size:11px;font-weight:600;line-height:1.15;letter-spacing:0;white-space:nowrap;transform:none}
-.tabbar.tabbar.tabbar button svg{width:26px;height:26px;color:inherit}
+.tabbar.tabbar.tabbar button{flex:1 1 0;width:100%;min-width:0;height:100%;min-height:0;margin:0;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border:0;border-radius:999px;background:transparent;box-shadow:none;color:var(--nm-ink,#1D1D1F);font-size:11px;font-weight:600;line-height:1.15;letter-spacing:0;white-space:nowrap;overflow:visible;transform:none}
+.tabbar.tabbar.tabbar button span:not(.badge){max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tabbar.tabbar.tabbar .badge{top:3px;left:calc(50% + 4px);z-index:2}
+.tabbar.tabbar.tabbar button svg{width:22px;height:22px;color:inherit;flex:none}
 .tabbar.tabbar.tabbar button.on,.tabbar.tabbar.tabbar button.on svg{color:var(--nm-pri,#0A84FF)}
-.tabbar.tabbar.tabbar button.on{background:color-mix(in srgb,var(--nm-ink,#1D1D1F) 8%,transparent);box-shadow:none}
+.tabbar.tabbar.tabbar button.on{background:color-mix(in srgb,var(--nm-ink,#1D1D1F) 9%,transparent);box-shadow:none}
+@media (min-width:640px){html.embed .tabbar.tabbar.tabbar{display:none!important}}
 /* App cài thẳng ra màn hình chính (xem ios-sa.js) */
 html.sa,html.sa body{height:var(--app-h);overflow:hidden;overscroll-behavior:none}
 html.sa body{position:relative;margin:0;transform:translateZ(0)}
 html.sa #sa-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 
-/* sa-fix v5: body never taller than screen; tab bar anchored to screen height */
+/* sa-fix v5: body never taller than screen */
 html.sa body{min-height:0!important;max-height:var(--app-h);box-sizing:border-box;padding:0!important}
-/* WiFi Nhà mở từ icon: thanh tab nằm trên cùng, ngay dưới thanh tiêu đề (iOS báo sai chiều cao nên không bám đáy được) */
+/* WiFi Nhà mở từ icon: thanh tab nằm trên cùng, ngay dưới thanh tiêu đề */
 html.sa .mtop{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}
-html.sa .tabbar.tabbar.tabbar{position:fixed;bottom:auto;top:calc(env(safe-area-inset-top) + 52px);height:48px;padding:3px}
-html.sa .tabbar.tabbar.tabbar button{width:84px;flex-basis:84px;gap:1px;font-size:10px}
-html.sa .tabbar.tabbar.tabbar button svg{width:21px;height:21px}
-html.sa .main{padding-top:60px!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+html.sa .tabbar.tabbar.tabbar{position:fixed;bottom:auto;top:calc(env(safe-area-inset-top) + 54px);height:52px;padding:3px}
+html.sa .tabbar.tabbar.tabbar button{width:100%;min-height:44px;gap:1px;font-size:11px}
+html.sa .tabbar.tabbar.tabbar button svg{width:20px;height:20px}
+html.sa .main{padding-top:68px!important;padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}

@@ -109,7 +109,7 @@
   /* ---------- màu thanh trạng thái theo theme ---------- */
   const meta = () => {
     const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
-    m.content = root.dataset.theme === "dark" ? "#121129" : "#F5F2FC";
+    m.content = root.dataset.theme === "dark" ? "#0F1422" : "#EEF1F5";
   };
   new MutationObserver(meta).observe(root, { attributes: true, attributeFilter: ["data-theme", "class"] });
   meta();

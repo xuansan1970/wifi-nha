@@ -71,7 +71,7 @@ const ADMIN_TABS = noCam([["home", "Tổng quan", "home"], ["devices", "Thiết 
 const TAB_ALIAS = { family: "devices", rules: "wifi" };
 const PARENT_TABS = noCam([["home", "Điều khiển", "power"], ["family", "Các con", "family"], ["devices", "Thiết bị", "devices"], ["cameras", "Camera", "camera"], ["news", "Tính năng mới", "spark"], ["settings", "Tài khoản", "user"]]);
 // Điện thoại: 5 tab, mỗi tab một việc — Mạng (bật/tắt, bấm 1 lần + chặn game nhanh, hẹn giờ) · WiFi (từng WiFi, modem, router, giờ nghỉ) · Chặn (game, máy đang chặn, các con) · Thiết bị · Thêm (hoạt động, nhật ký, tin mới, cài đặt)
-const MOBILE_TABS = [["home", "Mạng", "power"], ["wifi", "WiFi", "wifi"], ["block", "Chặn", "lock"], ["devices", "Thiết bị", "devices"], ["more", "Thêm", "gear"]];
+const MOBILE_TABS = [["home", "Tổng quan", "power"], ["wifi", "WiFi", "wifi"], ["block", "Chặn", "lock"], ["devices", "Thiết bị", "devices"], ["more", "Thêm", "gear"]];
 const MOBILE_ADMIN = MOBILE_TABS.map((t) => t[0]);
 const PHONE_MQ = matchMedia("(max-width:719px)");
 const isPhone = () => PHONE_MQ.matches;
@@ -238,7 +238,7 @@ function shell() {
       <div class="me"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${esc(ini(S.me.name))}</span><div><b>${esc(S.me.name)}</b><small>${isOwner() ? "Quản trị" : "Ba Mẹ · toàn quyền"}</small></div><button class="btn ghost sm icon" id="lo" title="Đăng xuất">${I.out}</button></div>
     </aside>
     <div>
-      <header class="mtop" id="mtop"><img src="/icon.svg" alt=""><b id="mt">WiFi Nhà</b><button class="btn ghost icon" id="themeBtn2" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button>${isAdmin() ? `<button class="btn ghost icon" id="bell2" aria-label="Thông báo" style="position:relative">${I.bell}${S.d?.notif?.unread ? `<span class="badge" style="position:absolute;top:2px;right:2px;min-width:17px;height:17px;font-size:10px">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="rf2" aria-label="Làm mới">${I.refresh}</button></header>
+      <header class="mtop" id="mtop"><img src="/icon.svg" alt=""><b id="mt">WiFi Nhà</b><button class="btn ghost icon" id="themeBtn2" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button>${isAdmin() ? `<button class="btn ghost icon" id="bell2" aria-label="Thông báo" style="position:relative">${I.bell}${S.d?.notif?.unread ? `<span class="badge" style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;font-size:11px">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="rf2" aria-label="Làm mới">${I.refresh}</button><button class="btn ghost icon" id="lo2" aria-label="Đăng xuất" title="Đăng xuất">${I.out}</button></header>
       <nav class="tnav" aria-label="Mục">
         <div class="tnav-tabs">${T.map(([k, l, ic]) => `<button class="tn ${S.tab === k ? "on" : ""}" data-tab="${k}" title="${l}">${I[ic]}<span>${l}</span>${tabBadge(k, blockedN)}</button>`).join("")}</div>
         <div class="tnav-act">${isAdmin() ? `<button class="btn ghost icon" id="bell3" aria-label="Thông báo">${I.bell}${S.d?.notif?.unread ? `<span class="badge">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="themeBtn3" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button><button class="btn ghost icon" id="lo3" aria-label="Đăng xuất" title="Đăng xuất">${I.out}</button></div>
@@ -248,11 +248,13 @@ function shell() {
     <nav class="tabbar">${mob.map(([k, l, ic]) => `<button class="${S.tab === k || (k === "more" && moreOn) ? "on" : ""}" data-tab="${k}">${I[ic]}${l}${tabBadge(isAdmin() && k === "devices" ? "" : k, blockedN)}</button>`).join("")}</nav>
   </div>`;
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
-  $("#lo").onclick = lockNow;
+  const askLogout = async () => { if (await confirmBox("Đăng xuất khỏi WiFi Nhà?", "Phiên hiện tại sẽ đóng lại. Lần sau mở lại bằng Face ID hoặc mã PIN.", "Đăng xuất", true)) lockNow(); };
+  $("#lo").onclick = askLogout;
+  if ($("#lo2")) $("#lo2").onclick = askLogout;
   if ($("#bell")) $("#bell").onclick = notifSheet;
   ["#bell2", "#bell3"].forEach((id) => { if ($(id)) $(id).onclick = notifSheet; });
   ["#themeBtn", "#themeBtn2", "#themeBtn3"].forEach((id) => { if ($(id)) $(id).onclick = () => toggleTheme(); });
-  $("#lo3").onclick = lockNow;
+  $("#lo3").onclick = askLogout;
   $("#rf2").onclick = () => refresh($("#rf2"));
   window.onscroll = () => $("#mtop")?.classList.toggle("scrolled", scrollY > 4);
 }
@@ -304,7 +306,7 @@ function render() {
   if (isAdmin() && S._unread !== u) {
     S._unread = u;
     ["#bell", "#bell3"].forEach((id) => { const b1 = $(id); if (b1) { let bg = $(".badge", b1); if (u) { if (!bg) { bg = document.createElement("span"); bg.className = "badge"; b1.appendChild(bg); } bg.textContent = u; } else bg?.remove(); } });
-    const b2 = $("#bell2"); if (b2) { let bg = $(".badge", b2); if (u) { if (!bg) { bg = document.createElement("span"); bg.className = "badge"; bg.style.cssText = "position:absolute;top:2px;right:2px;min-width:17px;height:17px;font-size:10px"; b2.appendChild(bg); } bg.textContent = u; } else bg?.remove(); }
+    const b2 = $("#bell2"); if (b2) { let bg = $(".badge", b2); if (u) { if (!bg) { bg = document.createElement("span"); bg.className = "badge"; bg.style.cssText = "position:absolute;top:2px;right:2px;min-width:18px;height:18px;font-size:11px"; b2.appendChild(bg); } bg.textContent = u; } else bg?.remove(); }
   }
 }
 
@@ -315,8 +317,8 @@ function vHome() {
   const err = S.d.errors?.length ? `<div class="alert bad">${I.alert}<div><b>Một số dữ liệu chưa tải được</b><br>${esc(S.d.errors[0])}</div></div>` : "";
   return header("Tổng quan") + err + `<div class="dash">
   <div class="d-full d-kpi"><div class="grid g4">
-    ${kpi(I.router, "Router online", `${on}/${R.length}`, on === R.length ? "Tất cả hoạt động" : "Có router mất kết nối", on === R.length ? "var(--ok)" : "var(--bad)")}
-    ${kpi(I.devices, "Thiết bị online", cl.length, `${cl.filter((c) => c.kind !== "iot" && c.kind !== "camera").length} máy dùng · ${cl.filter((c) => c.kind === "iot" || c.kind === "camera").length} IoT`, "var(--pri)")}
+    ${kpi(I.router, "Bộ phát hoạt động", `${on}/${R.length}`, on === R.length ? "Tất cả hoạt động" : "Có bộ phát mất kết nối", on === R.length ? "var(--ok)" : "var(--bad)")}
+    ${kpi(I.devices, "Thiết bị kết nối", cl.length, `${cl.filter((c) => c.kind !== "iot" && c.kind !== "camera").length} máy dùng · ${cl.filter((c) => c.kind === "iot" || c.kind === "camera").length} IoT`, "var(--pri)")}
     ${kpi(I.lock, "Đang chặn", S.d.blocked.length, S.d.temps.length ? `${S.d.temps.length} chặn tạm thời` : "thiết bị", "var(--bad)")}
     ${kpi(I.clock, "Hẹn giờ", S.d.rules.filter((r) => r.enabled).length, "lịch đang bật", "var(--f2)")}
   </div></div>
@@ -328,7 +330,7 @@ function vHome() {
 // Điện thoại · tab Mạng: điều khiển mạng (bật/tắt + cho thêm giờ, bấm 1 lần kèm nút chặn/mở game nhanh, hẹn giờ)
 function vHomePhone() {
   const err = S.d.errors?.length ? `<div class="alert bad">${I.alert}<div><b>Một số dữ liệu chưa tải được</b><br>${esc(S.d.errors[0])}</div></div>` : "";
-  return header("Mạng") + err + `<div class="m-stack">${netHero()}${sceneKeys()}${timerCard()}</div>`;
+  return header("Tổng quan") + err + `<div class="m-stack">${netHero()}${sceneKeys()}${timerCard()}</div>`;
 }
 // Tab Chặn: chặn game & nội dung + máy đang bị chặn + các con
 function vBlock() {
@@ -786,7 +788,7 @@ function netHero() {
     </div>
     <div class="net-g">
       <div class="lbl" style="margin:0 0 6px">${g ? "Cho thêm nữa" : "Cho dùng thêm giờ"}</div>
-      <div class="opts">${[[30, "30 phút"], [60, "1 tiếng"], [120, "2 tiếng"]].map(([m, l]) => `<button class="opt" data-grant="${m}">${l}</button>`).join("")}${g ? `<button class="opt end" id="gend">Kết thúc ngay</button>` : ""}</div>
+      <div class="opts">${[[30, "30 phút"], [60, "1 giờ"], [120, "2 giờ"]].map(([m, l]) => `<button class="opt" data-grant="${m}">${l}</button>`).join("")}${g ? `<button class="opt end" id="gend">Kết thúc ngay</button>` : ""}</div>
     </div>
     <div class="net-note meta">${outHours ? `<b style="color:var(--warn)">Đang ngoài giờ phát của router</b> — "Cho dùng thêm" chưa mở được WiFi lúc này; muốn dùng ngoài giờ phải sửa time limit trong eWeb. ` : ""}Camera, thiết bị nhà thông minh không bị ảnh hưởng.</div>
   </section>`;
@@ -822,7 +824,7 @@ function bindNet(root) {
     catch (e) { toast(e.message, 1); pw.classList.remove("busy"); }
   };
   $$("[data-grant]", root).forEach((b) => (b.onclick = () => { const m = Number(b.dataset.grant);
-    act(b, async () => { const r = await api("/net/grant", { body: { minutes: m }, timeout: 30000 }); S.d.net = r.net; render(); load(); }, `Đã cho dùng thêm ${m >= 60 ? m / 60 + " tiếng" : m + " phút"}`).catch(() => {}); }));
+    act(b, async () => { const r = await api("/net/grant", { body: { minutes: m }, timeout: 30000 }); S.d.net = r.net; render(); load(); }, `Đã cho dùng thêm ${m >= 60 ? m / 60 + " giờ" : m + " phút"}`).catch(() => {}); }));
   const ge = $("#gend", root); if (ge) ge.onclick = async () => { if (!(await confirmBox("Kết thúc giờ dùng thêm?", "Mạng sẽ quay về đúng chế độ ngay (đang trong giờ tắt thì tắt luôn).", "Kết thúc", true))) return; act(ge, async () => { const r = await api("/net/grant/end", { method: "POST", timeout: 30000 }); S.d.net = r.net; render(); load(); }, "Đã kết thúc giờ dùng thêm").catch(() => {}); };
   const ad = $("#nradd", root); if (ad) ad.onclick = () => netRuleSheet();
   $$("[data-nre]", root).forEach((b) => (b.onclick = () => netRuleSheet(S.d.net.rules.find((x) => x.id === b.dataset.nre))));
@@ -1012,7 +1014,7 @@ function mountCamOne(src) {
     v.addEventListener("loadeddata", onLive);
     v.addEventListener("waiting", () => { if (v.readyState < 3) setCamChip(src, "warn", "Đang tải…"); });
     // MSE có khi chạy tiếp mà không bắn "playing" → dựa vào timeupdate để trả chip về Realtime
-    v.addEventListener("timeupdate", () => { if (v.readyState >= 3 && v.dataset.chip !== "ok") { v.dataset.chip = "ok"; setCamChip(src, "ok", "Realtime"); } });
+    v.addEventListener("timeupdate", () => { if (v.readyState >= 3 && v.dataset.chip !== "ok") { v.dataset.chip = "ok"; setCamChip(src, "ok", "Trực tuyến"); } });
     v.addEventListener("waiting", () => { v.dataset.chip = "warn"; });
     v.addEventListener("error", () => setCamChip(src, "bad", "Lỗi luồng"));
     if (v.readyState >= 2) onLive();
