@@ -6,7 +6,7 @@ import { raise, sendMail } from "./notify.mts"
 // Khi quay lại phiên bản cũ chỉ trả phần cấu hình, giữ nguyên trạng thái đang chạy (on/ghost/lim/lastTick…)
 export const CONFIG_FIELDS: Record<string, string[] | null> = { family: ["rules", "limits", "timers"], state: ["rules", "temps", "people"], meta: null }
 export const BACKUP_KEYS = ["family", "state", "meta"] as const
-const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64")
 
 export async function makeBackup() {
   const data: Record<string, any> = {}

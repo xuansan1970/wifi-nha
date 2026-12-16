@@ -7,7 +7,7 @@ const fidB = (buf) => { let s = ""; new Uint8Array(buf).forEach((c) => (s += Str
 const fidU = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const fidEmbed = () => window.parent !== window;
 // Nhúng trong app tổng (iframe khác nguồn) thì trình duyệt chỉ cho dùng khi trang ngoài cấp phép
-const fidCan = () => !!(window.PublicKeyCredential && navigator.credentials?.create) && (!fidEmbed() || !!document.featurePolicy?.allowsFeature?.("publickey-credentials-get"));
+const fidCan = () => !!(window.PublicKeyCredential && navigator.credentials?.create);
 const fidOn = () => { try { return localStorage.getItem(FID_KEY) === "1"; } catch { return false; } };
 const fidSet = (v) => { try { v ? localStorage.setItem(FID_KEY, "1") : localStorage.removeItem(FID_KEY); } catch {} };
 const fidUA = navigator.userAgent;

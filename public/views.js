@@ -54,8 +54,8 @@ function familySheet() {
     sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.clock}</span><div class="t"><h3>Giờ nghỉ cả nhà</h3><p>Tới giờ nghỉ, <b>mọi WiFi</b> tự tắt; hết giờ tự mở lại. Được ưu tiên hơn giờ dùng của từng WiFi.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
       ${R.length ? `<div class="list">${R.map((r) => `<div class="row lim-row" style="cursor:default;opacity:${r.enabled ? 1 : .55}"><div style="min-width:0"><div class="nm" style="white-space:normal;display:block">Tắt ${esc(r.offAt)} → mở ${esc(r.onAt)}</div>
         <div class="meta">${esc(r.name)} · ${dayTxt(r.days)}${r.mode === "ghost" ? " · <b>giả mạng hỏng</b>" : ""}</div>${r.enabled ? dayBar(ruleWins(r)) : '<div class="meta">Đang tạm tắt</div>'}</div>
-        <div class="rr" style="flex-direction:column;align-items:flex-end;gap:6px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" aria-label="Bật/tắt giờ nghỉ" data-fr-t="${r.id}"></button>
-        <div style="display:flex"><button class="btn ghost sm icon" data-fr-e="${r.id}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-fr-d="${r.id}" aria-label="Xoá">${I.trash}</button></div></div></div>`).join("")}</div>`
+        <div class="rr" style="flex-direction:column;align-items:flex-end;gap:6px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" aria-label="Bật/tắt giờ nghỉ" data-fr-t="${esc(r.id)}"></button>
+        <div style="display:flex"><button class="btn ghost sm icon" data-fr-e="${esc(r.id)}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-fr-d="${esc(r.id)}" aria-label="Xoá">${I.trash}</button></div></div></div>`).join("")}</div>`
         : `<div class="empty"><b>Chưa có giờ nghỉ chung</b>Ví dụ: tắt cả nhà 21:00 → mở 6:30 mỗi ngày.</div>`}
       <div class="foot"><button class="btn" data-close>Đóng</button><button class="btn pri" id="fradd">${I.plus}Thêm giờ nghỉ</button></div>`);
     $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));

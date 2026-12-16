@@ -4,7 +4,7 @@ import * as R from "./ruijie.mts"
 import { buildSnapshot, patchSnapshot } from "./snapshot.mts"
 import { ensureOui, isRandomMac } from "./smart.mts"
 import { loadLan, saveLan } from "./lan.mts"
-import { tickFamily } from "./family.mts"
+import { loadFamily, tickFamily } from "./family.mts"
 import {
   addLog, blockMacs, exemptMacs, labelOf, loadDevices, loadMeta, LogItem, macsOf, mutate, nextMidnightVN, loadState, rebootGroups,
   isIotSsid, isPrivateSsid, linkName, Rule, siblingMacs, State, Target, unblockMacs, vn,
@@ -234,8 +234,9 @@ export async function tick(now = Date.now()) {
     if (r.ok || Math.floor((now - x.until) / 60000) % 10 === 0) logs.push(r)
   }
 
+  const fam = await loadFamily().catch(() => ({ rules: [], timers: [], limits: [] } as any))
   const hasQuota = s.rules.some((r) => r.enabled && r.type === "quota")
-  const hasActiveSchedules = s.rules.some((r) => r.enabled) || s.temps.length > 0
+  const hasActiveSchedules = s.rules.some((r) => r.enabled) || s.temps.length > 0 || (fam.rules || []).some((r: any) => r.enabled) || (fam.timers || []).length > 0 || (fam.limits || []).some((l: any) => l.enabled)
   const gap = s.lastSnap ? now - s.lastSnap : Infinity
   let nextLastSnap: number | undefined
   if (gap >= (hasQuota ? 290_000 : 590_000)) {

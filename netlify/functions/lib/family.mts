@@ -92,7 +92,7 @@ export function cleanRule(b: any): NetRule {
   const days = [...new Set((Array.isArray(b.days) ? b.days : []).map(Number).filter((d: number) => d >= 0 && d <= 6))] as number[]
   if (!days.length) throw new Error("Chọn ít nhất 1 ngày")
   return {
-    id: String(b.id || "").slice(0, 40) || Math.random().toString(36).slice(2, 10),
+    id: typeof b.id === "string" && /^[\w-]{1,20}$/.test(b.id) ? b.id : Math.random().toString(36).slice(2, 10),
     name: String(b.name || "").trim().slice(0, 40) || "Giờ nghỉ",
     days: days.sort(),
     offAt,
@@ -164,7 +164,7 @@ export function cleanLimit(b: any): Limit {
     if (a >= c) throw new Error(`Khung ${a}–${c}: giờ kết thúc phải sau giờ bắt đầu (trong cùng ngày)`)
   }
   wins.sort((x: [string, string], y: [string, string]) => (x[0] < y[0] ? -1 : 1))
-  return { id: String(b.id || "").slice(0, 40) || Math.random().toString(36).slice(2, 10), ssid, enabled: b.enabled !== false, days: days.sort(), wins: wins.slice(0, 6) }
+  return { id: typeof b.id === "string" && /^[\w-]{1,20}$/.test(b.id) ? b.id : Math.random().toString(36).slice(2, 10), ssid, enabled: b.enabled !== false, days: days.sort(), wins: wins.slice(0, 6) }
 }
 const limitOf = (f: Family, name: string) => f.limits.find((l) => l.enabled && l.ssid.toLowerCase() === String(name || "").trim().toLowerCase())
 // WiFi `name` có đang trong giờ được dùng không (không đặt giờ / ngày không áp dụng = được dùng)

@@ -103,8 +103,12 @@ export default {
     }
     const res = await env.ASSETS.fetch(request)
     const h = new Headers(res.headers)
-    h.set("Content-Security-Policy", "frame-ancestors 'self' https://xuan-san.giadinhxuan.workers.dev https://nha-minh.giadinhxuan.workers.dev")
-    if (["/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/sw.js"].includes(url.pathname)) {
+    h.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self' https://xuan-san.giadinhxuan.workers.dev https://nha-minh.giadinhxuan.workers.dev; base-uri 'self'; object-src 'none'")
+    h.set("X-Content-Type-Options", "nosniff")
+    h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    h.set("Referrer-Policy", "strict-origin-when-cross-origin")
+    h.set("X-Robots-Tag", "noindex, nofollow")
+    if (["/theme-init.js", "/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/polish.css", "/ios.css", "/nm-glass.css", "/nm-skin.css", "/nm-fx.js", "/ios-sa.js", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/sw.js"].includes(url.pathname)) {
       h.set("Cache-Control", "no-cache, must-revalidate")
     }
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })

@@ -23,11 +23,22 @@ import {
 } from "./lib/state.mts"
 import { getVersion, listVersions, auditList, cacheGet, cachePut, envGet, getJSON, isKvLimit, setJSON } from "./lib/store.mts"
 
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Robots-Tag": "noindex, nofollow",
+}
 const json = (data: any, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SEC_HEADERS, ...headers },
   })
+const csvSafe = (v: any) => {
+  let s = String(v ?? "")
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  return `"${s.replace(/"/g, '""')}"`
+}
 class Http extends Error {
   constructor(public status: number, msg: string) {
     super(msg)
@@ -200,8 +211,8 @@ async function handle(req: Request): Promise<Response> {
   const m = req.method
   // Cookie SameSite=None (để chạy trong app tổng Nhà Mình) → chặn request ghi từ trang lạ
   const origin = req.headers.get("origin")
-  if (m !== "GET" && origin && origin !== url.origin && origin !== "https://nha-minh.giadinhxuan.workers.dev")
-    return new Response(JSON.stringify({ error: "Nguồn không hợp lệ" }), { status: 403, headers: { "content-type": "application/json" } })
+  if (m !== "GET" && origin && origin !== url.origin && origin !== "https://nha-minh.giadinhxuan.workers.dev" && origin !== "https://xuan-san.giadinhxuan.workers.dev")
+    return json({ error: "Nguồn không hợp lệ" }, 403)
   const body: any = m === "GET" || m === "DELETE" ? {} : await req.json().catch(() => ({}))
 
   try {
@@ -282,7 +293,7 @@ async function handle(req: Request): Promise<Response> {
     }
     // Lịch nhắm vào WiFi bị giấu / máy IoT: Ba Mẹ không tạo, sửa, xoá được
     const guardRule = async (r: any) => {
-      if (parent && !(await hideCtx()).rule(r)) throw new Http(403, "Lịch này chỉ Xuân San sửa được")
+      if (parent && (r.type === "reboot" || !(await hideCtx()).rule(r))) throw new Http(403, "Lịch này chỉ Xuân San sửa được")
     }
 
     if (path === "/me") return json({ me: s })
@@ -362,13 +373,12 @@ async function handle(req: Request): Promise<Response> {
     }
     // Nhật ký chỉ-thêm, lưu vĩnh viễn (chỉ Xuân San xem). ?format=csv để tải về, ?before=<id> để lật trang
     if (path === "/audit") {
-      const H = parent ? await hideCtx() : null
-      const rows = (await auditList(Number(url.searchParams.get("limit")) || 200, Number(url.searchParams.get("before")) || 0)).filter((r: any) => !H || H.text(r.text))
+      needOwner(s)
+      const rows = await auditList(Number(url.searchParams.get("limit")) || 200, Number(url.searchParams.get("before")) || 0)
       if (url.searchParams.get("format") !== "csv") return json({ rows })
-      const q = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`
       const head = "id,thoi_gian_VN,ok,nguoi,vai_tro,noi_dung,ip,thiet_bi,truoc,sau"
-      const body = rows.map((r: any) => [r.id, new Date(r.t + 7 * 3600_000).toISOString().replace("T", " ").slice(0, 19), r.ok, q(r.by), r.role ?? "", q(r.text), r.ip ?? "", q(r.dev), q(r.before), q(r.after)].join(","))
-      return new Response("\ufeff" + [head, ...body].join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=wifi-nha-audit.csv" } })
+      const body = rows.map((r: any) => [r.id, new Date(r.t + 7 * 3600_000).toISOString().replace("T", " ").slice(0, 19), r.ok, csvSafe(r.by), r.role ?? "", csvSafe(r.text), r.ip ?? "", csvSafe(r.dev), csvSafe(r.before), csvSafe(r.after)].join(","))
+      return new Response("\ufeff" + [head, ...body].join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=wifi-nha-audit.csv", "Cache-Control": "no-store", ...SEC_HEADERS } })
     }
 
     // ---- Camera WebRTC (go2rtc: admin + ba mẹ đều xem được, chỉ Xuân San chỉnh gateway) ----
@@ -378,6 +388,7 @@ async function handle(req: Request): Promise<Response> {
       return json({ gatewayUrl })
     }
     if (path === "/cam/config" && m === "POST") {
+      needOwner(s)
       const raw = String(body.gatewayUrl || "").trim().replace(/\/$/, "")
       if (raw && !/^https?:\/\/.+/.test(raw)) throw new Http(400, "URL gateway phải bắt đầu bằng https:// hoặc http://")
       const next = { gatewayUrl: raw, at: Date.now() }
@@ -780,6 +791,7 @@ async function handle(req: Request): Promise<Response> {
     }
     // Tự kiểm tra hệ thống cảnh báo (chỉ Quản trị): email thử / cảnh báo thử / làm "nhịp tim" cũ để thử watchdog
     if (path === "/selftest" && m === "POST") {
+      needOwner(s)
       if (body.kind === "email") {
         const r = await sendMail("[WiFi Nhà] Email thử", `Email thử từ app WiFi Nhà, gửi bởi ${s.name}.`)
         return json(r, r.ok ? 200 : 502)

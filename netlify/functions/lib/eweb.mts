@@ -28,7 +28,7 @@ async function gatewaySn(): Promise<string> {
 async function login(): Promise<Sess> {
   const sn = await gatewaySn()
   const { url } = await R.openEweb(sn, 2)
-  const res = await fetch(url, { redirect: "manual" })
+  const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000) })
   const ck = res.headers.get("set-cookie") || ""
   const m = ck.match(new RegExp(`${sn}=([0-9a-f]{16,})`, "i"))
   if (!m) throw new Error("Không đăng nhập được eWeb router trệt (không nhận được phiên)")
@@ -47,7 +47,7 @@ export async function ew(method: string, module: string, data?: any): Promise<an
   const once = async (s: Sess) => {
     const params: any = { module, device: "pc" }
     if (data !== undefined) params.data = data
-    const r = await fetch(`${s.base}/cgi-bin/luci/api/cmd?auth=${s.sid}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ method, params }) })
+    const r = await fetch(`${s.base}/cgi-bin/luci/api/cmd?auth=${s.sid}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ method, params }), signal: AbortSignal.timeout(15000) })
     const t = await r.text()
     try { return JSON.parse(t) } catch { return null }
   }

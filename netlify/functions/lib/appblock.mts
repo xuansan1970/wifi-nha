@@ -158,6 +158,7 @@ function importState(st: AppState, pc: any, privacy: any, security: any) {
 export async function applyApps(now = Date.now()): Promise<AppState> {
   const st = await loadApps()
   if (!configured()) return st
+  const before = JSON.stringify({ ...st, at: undefined })
   try {
     if (!st.imported) {
       const [pc, privacy, security] = await Promise.all([nx("/parentalControl"), nx("/privacy"), nx("/security")])
@@ -191,8 +192,11 @@ export async function applyApps(now = Date.now()): Promise<AppState> {
   } catch (e: any) {
     st.err = String(e?.message || e).slice(0, 160)
   }
-  st.at = now
-  await setJSON(KEY, st)
+  const after = JSON.stringify({ ...st, at: undefined })
+  if (after !== before || !st.at || now - st.at >= 3600_000) {
+    st.at = now
+    await setJSON(KEY, st)
+  }
   return st
 }
 

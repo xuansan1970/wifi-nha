@@ -252,6 +252,7 @@ function shell() {
   </div>`;
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   const askLogout = async () => { if (await confirmBox("Đăng xuất khỏi WiFi Nhà?", "Phiên hiện tại sẽ đóng lại. Lần sau mở lại bằng Face ID hoặc mã PIN.", "Đăng xuất", true)) lockNow(); };
+  window._askLogout = askLogout;
   $("#lo").onclick = askLogout;
   if ($("#lo2")) $("#lo2").onclick = askLogout;
   if ($("#bell")) $("#bell").onclick = notifSheet;
@@ -383,7 +384,7 @@ function routerCard(r) {
     ${d.newFirmware ? `<div><span class="chip warn">Có firmware mới ${esc(d.newFirmware.replace("ReyeeOS ", ""))}</span></div>` : ""}
     ${r.errors?.length ? `<div class="meta" style="color:var(--bad)">${esc(r.errors[0])}</div>` : ""}
     <div class="list rt-ss">${r.ssids.map((s) => `<div class="row" style="cursor:default;grid-template-columns:minmax(0,1fr) auto;padding:6px 0"><div style="min-width:0"><div class="nm"><span class="ell">${esc(s.name)}</span>${s.private ? '<span class="chip pri" style="height:18px">Riêng</span>' : s.iot || s.hidden ? '<span class="chip" style="height:18px">IoT</span>' : ""}</div></div><button class="sw ${onAir(s) ? "on" : ""}${offBySched(s) ? " sched" : ""}" role="switch" aria-checked="${onAir(s)}" aria-label="Bật/tắt ${esc(s.name)}" data-sched="${offBySched(s) ? 1 : 0}" data-wt="${s.id}" data-gid="${r.gid}" data-name="${esc(s.name)}" data-iot="${s.iot || s.hidden ? 1 : 0}"></button></div>`).join("")}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-go="wifi" style="flex:1">${I.wifi}WiFi</button><button class="btn sm" ${isOwner() ? "" : "hidden"} data-eweb="${r.gid}" data-label="${esc(r.floor)}" style="flex:1" ${r.online ? "" : "disabled"}>${I.globe}eWeb</button><button class="btn sm red" data-reboot="${r.gid}" data-label="${esc(r.floor)}" style="flex:1">${I.power}Khởi động lại</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-go="wifi" style="flex:1">${I.wifi}WiFi</button><button class="btn sm" ${isOwner() ? "" : "hidden"} data-eweb="${r.gid}" data-label="${esc(r.floor)}" style="flex:1" ${r.online ? "" : "disabled"}>${I.globe}eWeb</button><button class="btn sm red" ${isOwner() ? "" : "hidden"} data-reboot="${r.gid}" data-label="${esc(r.floor)}" style="flex:1">${I.power}Khởi động lại</button></div>
   </div>`;
 }
 function blockedCard() {
@@ -690,7 +691,7 @@ function download(name, text, type) { const a = document.createElement("a"); a.h
 /* ---------- Nhật ký / Cài đặt ---------- */
 async function loadLog() { try { S.log = (await api("/log")).log; } catch (e) { toast(e.message, 1); } if (S.tab === "log") render(); }
 function vSettings() {
-  return header(isAdmin() ? "Cài đặt" : "Tài khoản") + setCols(`<div class="card"><div class="card-h"><h2>Tài khoản đang dùng</h2></div><div class="row" style="cursor:default"><span class="av round" style="background:var(--pri)">${esc(ini(S.me.name))}</span><div><div class="nm">${esc(S.me.name)}</div><div class="meta">${isAdmin() ? "Quản trị — toàn quyền" : "Ba Mẹ — bật/tắt mạng, hẹn giờ, cho dùng thêm, khoá máy" + (CAMERA_ON ? " & xem Camera" : "")}</div></div><span></span></div><button class="btn red block" id="lo2" style="margin-top:12px">${I.out}Đăng xuất</button><p class="meta" style="margin-top:12px">App tự khoá sau 15 phút không dùng. Mở lại bằng khuôn mặt, vân tay hoặc mã PIN.</p></div>
+  return header(isAdmin() ? "Cài đặt" : "Tài khoản") + setCols(`<div class="card"><div class="card-h"><h2>Tài khoản đang dùng</h2></div><div class="row" style="cursor:default"><span class="av round" style="background:var(--pri)">${esc(ini(S.me.name))}</span><div><div class="nm">${esc(S.me.name)}</div><div class="meta">${isOwner() ? "Quản trị — toàn quyền" : "Ba Mẹ — bật/tắt mạng, hẹn giờ, cho dùng thêm, khoá máy" + (CAMERA_ON ? " & xem Camera" : "")}</div></div><span></span></div><button class="btn red block" id="loSettings" style="margin-top:12px">${I.out}Đăng xuất</button><p class="meta" style="margin-top:12px">App tự khoá sau 15 phút không dùng. Mở lại bằng khuôn mặt, vân tay hoặc mã PIN.</p></div>
   ${isAdmin() ? `<div class="card"><div class="card-h"><h2>Mã PIN</h2></div><p class="meta" style="margin-bottom:12px">Nên đổi PIN khác năm sinh để các em không đoán được.</p><div id="acc" class="list"><div class="meta">Đang tải…</div></div></div>` : ""}
   ${typeof fidCard === "function" ? fidCard() : ""}
   <div class="card"><div class="card-h"><h2>Cài lên màn hình chính</h2></div><p class="meta">iPhone: Safari → Chia sẻ → <b>Thêm vào MH chính</b>. Android: Chrome → ⋮ → <b>Cài đặt ứng dụng</b>. Mở như app, toàn màn hình.</p></div>`);
@@ -704,7 +705,7 @@ function setCols(html) {
 }
 async function loadAccounts() {
   try { const { users } = await api("/accounts"); const el = $("#acc"); if (!el) return;
-    el.innerHTML = users.map((u, i) => `<div class="row" style="cursor:default"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span><div><div class="nm">${esc(u.name)}</div><div class="meta">${u.role === "admin" ? "Quản trị" : "Phụ huynh"}</div></div><button class="btn sm" data-pin="${u.id}" data-n="${esc(u.name)}">Đổi PIN</button></div>`).join("");
+    el.innerHTML = users.filter((u) => isOwner() || u.role !== "admin").map((u, i) => `<div class="row" style="cursor:default"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span><div><div class="nm">${esc(u.name)}</div><div class="meta">${u.role === "admin" ? "Quản trị" : "Phụ huynh"}</div></div><button class="btn sm" data-pin="${u.id}" data-n="${esc(u.name)}">Đổi PIN</button></div>`).join("");
     $$("[data-pin]").forEach((b) => (b.onclick = () => pinSheet(b.dataset.pin, b.dataset.n)));
   } catch (e) { toast(e.message, 1); }
 }
@@ -1290,9 +1291,9 @@ function bind(root) {
   $$("[data-rd]", root).forEach((b) => (b.onclick = async () => { if (await confirmBox("Xoá lịch này?", "Lịch sẽ không chạy nữa.", "Xoá", true)) act(b, async () => { await api("/rules/" + b.dataset.rd, { method: "DELETE" }); await load(); }, "Đã xoá lịch").catch(() => {}); }));
   // dữ liệu
   const ej = $("#exj"); if (ej) ej.onclick = () => download(`wifi-nha-${new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)}.json`, JSON.stringify({ snapshot: S.d, inventory: S.inv }, null, 2), "application/json");
-  const ec = $("#exc"); if (ec) ec.onclick = () => { const rows = [["Tên", "Tầng", "Loại", "Hãng", "Của ai", "WiFi", "MAC", "Lần đầu", "Lần cuối"], ...(S.d.known || []).map((k) => [k.name, k.floor, S.d.kinds?.[k.kind] || k.kind, k.vendor, person(k.owner)?.name || "", k.ssid, fmtMac(k.mac), timeVN(k.firstSeen), timeVN(k.lastSeen)])]; download(`thiet-bi-${new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)}.csv`, "﻿" + rows.map((r) => r.map((x) => `"${String(x ?? "").replace(/"/g, '""')}"`).join(",")).join("\n"), "text/csv"); };
+  const ec = $("#exc"); if (ec) ec.onclick = () => { const c = (x) => { let s = String(x ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; const rows = [["Tên", "Tầng", "Loại", "Hãng", "Của ai", "WiFi", "MAC", "Lần đầu", "Lần cuối"], ...(S.d.known || []).map((k) => [k.name, k.floor, S.d.kinds?.[k.kind] || k.kind, k.vendor, person(k.owner)?.name || "", k.ssid, fmtMac(k.mac), timeVN(k.firstSeen), timeVN(k.lastSeen)])]; download(`thiet-bi-${new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)}.csv`, "\ufeff" + rows.map((r) => r.map(c).join(",")).join("\n"), "text/csv"); };
   // cài đặt
-  const l2 = $("#lo2"); if (l2) l2.onclick = lockNow;
+  const l2 = $("#loSettings"); if (l2) l2.onclick = window._askLogout || lockNow;
   if ($("#acc")) loadAccounts();
   if (typeof fidBind === "function") fidBind();
 }
@@ -1347,9 +1348,10 @@ function applyTheme(t, notifyHub = false) {
   if (notifyHub && window.parent !== window) {
     try { window.parent.postMessage({ type: "nhaminh:theme", theme: next }, HUB_ORIGIN); } catch {}
   }
-  const b1 = $("#themeBtn"), b2 = $("#themeBtn2");
+  const b1 = $("#themeBtn"), b2 = $("#themeBtn2"), b3 = $("#themeBtn3");
   if (b1) b1.innerHTML = `${next === "dark" ? I.sun : I.moon}<span>${next === "dark" ? "Giao diện Sáng" : "Giao diện Tối"}</span>`;
   if (b2) b2.innerHTML = next === "dark" ? I.sun : I.moon;
+  if (b3) b3.innerHTML = next === "dark" ? I.sun : I.moon;
 }
 function toggleTheme() { applyTheme(getTheme() === "dark" ? "light" : "dark", true); }
 window.addEventListener("message", (e) => {

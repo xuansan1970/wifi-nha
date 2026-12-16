@@ -5,7 +5,7 @@ import { runBackup, runDigest } from "./lib/backup.mts"
 import { raise } from "./lib/notify.mts"
 import { driftCheck } from "./lib/family.mts"
 import { applyApps, configured } from "./lib/appblock.mts"
-import { auditDue, auditOnce, expStep } from "./lib/audit.mts"
+import { auditDue, auditOnce } from "./lib/audit.mts"
 import { blockWatch } from "./lib/blockwatch.mts"
 import { applyThrottle } from "./lib/throttle.mts"
 
@@ -19,8 +19,6 @@ export default async (phase?: "main" | "extra") => {
   const now = Date.now()
   if (phase === "extra") return void (await extraTick(now))
   // Lượt kiểm toán (1 lần mỗi AUDIT_ID) chạy riêng 1 nhịp để đủ lượt gọi mạng; lịch bị lỡ 5 phút sẽ được bù ở nhịp sau
-  // Nhịp dành cho bước thử nghiệm: vẫn ghi "nhịp tim" để hệ thống giám sát không báo động giả
-  if (await expStep().catch((e) => (console.error("exp", e), false))) return void (await saveBeat({ at: now, ok: true, ran: 0 }).catch(() => {}))
   if (await auditDue().catch(() => false)) return void (await auditOnce().catch((e) => console.error("audit", e)))
   const prev = await loadBeat().catch(() => null)
   try {

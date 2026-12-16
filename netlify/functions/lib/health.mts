@@ -6,7 +6,10 @@ import { vn } from "./state.mts"
 export type Beat = { at: number; ok: boolean; ran: number; err?: string }
 export const loadBeat = () => getJSON<Beat | null>("beat", null)
 export const saveBeat = (b: Beat) => setJSON("beat", b)
-export const pingWatchdog = () => setJSON("watchdog", { at: Date.now() })
+export const pingWatchdog = async () => {
+  const cur = await getJSON<{ at: number } | null>("watchdog", null)
+  if (!cur || Date.now() - cur.at > 5 * 60000) await setJSON("watchdog", { at: Date.now() })
+}
 
 const STALE_MS = 15 * 60000
 export async function healthStatus(now = Date.now()) {
