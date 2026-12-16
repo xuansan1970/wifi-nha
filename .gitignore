@@ -7,3 +7,4 @@ node_modules
 *.pass
 .test-build
 .lan-token
+.DS_Store
