@@ -65,7 +65,7 @@ const ini = (n) => String(n || "?").trim().split(/\s+/).map((w) => w[0]).slice(-
 // Mốc thao tác cuối lưu theo máy: tải lại trang / mở lại app KHÔNG tính là "đang dùng" nên không tự gia hạn phiên.
 const actGet = () => { try { return +localStorage.getItem("wn_act") || 0; } catch { return 0; } };
 const actSet = () => { S.lastAct = Date.now(); try { localStorage.setItem("wn_act", String(S.lastAct)); } catch {} };
-const S = { me: null, d: null, tab: "home", q: "", floor: "all", busy: false, log: [], inv: null, at: 0, err: null, lastHidden: 0, lastAct: actGet(), cam: { loading: false, gatewayUrl: "", streams: [], pcs: {}, recs: {}, muted: {}, error: null, alarmOn: false } };
+const S = { me: null, d: null, tab: "home", q: "", floor: "all", iotOpen: {}, _tabChanged: true, busy: false, log: [], inv: null, at: 0, err: null, lastHidden: 0, lastAct: actGet(), cam: { loading: false, gatewayUrl: "", streams: [], pcs: {}, recs: {}, muted: {}, error: null, alarmOn: false } };
 // Công tắc chức năng xem camera: false = tạm gỡ (giữ nguyên code). Bật lại: đổi thành true và đặt biến CAM_ENABLED=1 ở backend
 const CAMERA_ON = false;
 const noCam = (a) => (CAMERA_ON ? a : a.filter((t) => (Array.isArray(t) ? t[0] : t) !== "cameras"));
@@ -159,8 +159,7 @@ async function load(mode) {
         const stale = !S.d || Date.now() - S.d.at > 90000;
         sub.innerHTML = `<span class="live ${stale || S.err ? "stale" : ""}"></span>${S.err ? esc(S.err) : S.d ? `Cập nhật ${ago(S.d.at)}` : "Đang tải…"}`;
       }
-      const n = S.d?.blocked?.length || 0;
-      $$('[data-tab="devices"] .badge').forEach((b) => (b.textContent = n));
+      syncBlockedBadge();
     } else {
       render();
     }
@@ -271,7 +270,7 @@ function go(t) {
     t = TAB_ALIAS[t] || t;
   }
   if (S.tab === "cameras" && t !== "cameras") destroyCamPcs();
-  S.tab = t; shell(); render(); scrollTo({ top: 0 });
+  S.tab = t; S._tabChanged = true; shell(); render(); scrollTo({ top: 0 });
   if (t === "log") loadLog();
   if (t === "news") newsOpened();
   if (t === "data" && !S.inv) loadInv();
@@ -289,6 +288,18 @@ function header(title, extra = "") {
   return `<div class="top"><div><h1>${title}</h1><div class="sub"><span class="live ${stale || S.err ? "stale" : ""}"></span>${S.err ? esc(S.err) : S.d ? `Cập nhật ${ago(S.d.at)}` : "Đang tải…"}</div></div><div class="grow"></div>${extra}<button class="btn hide-m" id="rf">${I.refresh}Làm mới</button></div>`;
 }
 
+function syncBlockedBadge() {
+  const n = S.d?.blocked?.length || 0;
+  $$('[data-tab="devices"],[data-tab="block"]').forEach((tab) => {
+    if (isAdmin() && tab.closest(".tabbar") && tab.dataset.tab === "devices") return;
+    let bg = $(".badge", tab);
+    if (n > 0) {
+      if (!bg) { bg = document.createElement("span"); bg.className = "badge"; tab.appendChild(bg); }
+      bg.textContent = n;
+    } else bg?.remove();
+  });
+}
+
 function render() {
   if (!S.me) return;
   if (!$("#page")) shell();
@@ -299,13 +310,15 @@ function render() {
     : { home: vParentHome, family: vFamily, devices: vParentDevices, cameras: vCameras, news: vNews, settings: vSettings };
   const fn = V[S.tab] || V.home;
   const keepQ = document.activeElement?.id === "q" ? document.activeElement.selectionStart : null;
+  pg.classList.toggle("no-list-anim", !S._tabChanged);
   pg.innerHTML = fn();
+  S._tabChanged = false;
   if (typeof mountSessionBar === "function") mountSessionBar(pg);
   const rf = $("#rf"); if (rf) rf.onclick = () => refresh(rf);
   bind(pg);
   if (keepQ != null) { const q = $("#q"); if (q) { q.focus(); q.setSelectionRange(keepQ, keepQ); } }
   // cập nhật badge chặn + chuông (không vẽ lại #page để tránh đứt luồng đang xem)
-  const n = S.d.blocked.length; $$('[data-tab="devices"] .badge,[data-tab="block"] .badge').forEach((b) => (b.textContent = n));
+  syncBlockedBadge();
   const u = S.d.notif?.unread || 0;
   if (isAdmin() && S._unread !== u) {
     S._unread = u;
@@ -361,7 +374,7 @@ function liveCard() {
     const t = b ? S.d.blocked.find((x) => x.mac === c.mac)?.temp : null;
     const meta = [c.kindVi, c.floor, c.off ? "không online" : c.wired ? "Có dây" : c.ssid, t ? `tự trả sau ${left(t.until)}` : ""].filter(Boolean).map(esc).join(" · ");
     const kickBtn = !e && !kk ? `<button class="btn sm ghost" data-kick="${c.mac}" data-name="${esc(c.name)}" title="Đá khỏi mạng" style="color:#B3261E">${I.x}Đá</button>` : "";
-    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}">${I.unlock}Trả mạng</button>${kickBtn}` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}">${I.lock}Bóp</button>${kickBtn}`;
+    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}">${I.unlock}<span class="lbl">Trả mạng</span></button>${kickBtn}` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}">${I.lock}Bóp</button>${kickBtn}`;
     return `<div class="row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
   };
   return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
@@ -682,7 +695,7 @@ function vData() {
   return header("Dữ liệu hệ thống", `<button class="btn" id="exj">${I.dl}<span>JSON</span></button><button class="btn" id="exc">${I.dl}<span>CSV</span></button>`) + `
   <div class="grid g4" style="margin-bottom:16px">${kpi(I.router, "Router", S.d.routers.length, "3 tầng", "var(--pri)")}${kpi(I.wifi, "Mạng WiFi", S.d.routers.reduce((a, r) => a + r.ssids.length, 0), `${S.d.routers.reduce((a, r) => a + r.ssids.filter((s) => s.hidden).length, 0)} mạng ẩn`, "var(--f3)")}${kpi(I.devices, "Thiết bị từng kết nối", K.length, "lưu từ khi bật hệ thống", "var(--f1)")}${kpi(I.family, "Đã gán chủ", K.filter((k) => k.owner).length, `${S.d.people.length} thành viên`, "var(--f2)")}</div>
   ${!inv ? `<div class="skel" style="min-height:120px;margin-bottom:16px"></div>` : inv.error ? `<div class="alert bad">${I.alert}${esc(inv.error)}</div>` : inv.routers.map((r) => { const hw = r.hardware?.[0] || {}; const ss = r.wifi?.ssidList || []; return `<div class="card" style="margin-bottom:16px"><div class="card-h"><span class="floor-ic" style="background:${floorC(r.floor)};width:36px;height:36px;border-radius:11px">${I.router}</span><div><h2>${esc(r.floor)} · ${esc(r.project?.name || r.name || "")}</h2><small>${esc(hw.productClass || "")} · SN ${esc(hw.serialNumber || "")}</small></div></div>
-    <dl class="kv" style="grid-template-columns:auto 1fr auto 1fr"><dt>Firmware</dt><dd>${esc(String(hw.softwareVersion || "").split(";")[0])}</dd><dt>Phần cứng</dt><dd>${esc(hw.hardwareVersion || "")}</dd><dt>MAC</dt><dd>${esc(hw.mac || "")}</dd><dt>IP LAN/WAN</dt><dd>${esc(hw.localIp || "")} / ${esc(hw.cpeIp || "")}</dd><dt>Chế độ</dt><dd>${esc(hw.devMode || "")}</dd><dt>Múi giờ</dt><dd>${esc(r.project.timezone || hw.timezone || "")}</dd></dl>
+    <dl class="kv kv-wide"><dt>Firmware</dt><dd>${esc(String(hw.softwareVersion || "").split(";")[0])}</dd><dt>Phần cứng</dt><dd>${esc(hw.hardwareVersion || "")}</dd><dt>MAC</dt><dd>${esc(hw.mac || "")}</dd><dt>IP LAN/WAN</dt><dd>${esc(hw.localIp || "")} / ${esc(hw.cpeIp || "")}</dd><dt>Chế độ</dt><dd>${esc(hw.devMode || "")}</dd><dt>Múi giờ</dt><dd>${esc(r.project.timezone || hw.timezone || "")}</dd></dl>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>WiFi</th><th>Bật</th><th>Ẩn</th><th>Băng tần</th><th>Bảo mật</th><th>VLAN</th><th>Chuẩn</th><th>Cách ly</th><th>Band steering</th></tr></thead><tbody>${ss.map((s) => `<tr><td><b>${esc(s.ssidName)}</b></td><td>${s.enable === "true" || s.enable === true ? "✓" : "—"}</td><td>${s.ishidden === "true" || s.ishidden === true ? "✓" : "—"}</td><td>${esc(String(s.relatedRadio || "").split(",").map((x) => ({ 1: "2.4G", 2: "5G", 3: "6G" })[x] || x).join(" · "))}</td><td>${esc(s.encryptionModeDesc || s.encryptionMode || "")}</td><td>${esc(s.vlanId ?? "")}</td><td>${esc(s.wirelessModeType || "")}</td><td>${s.l2iso === true || s.l2iso === "true" ? "✓" : "—"}</td><td>${s.bandSelectEnable === true || s.bandSelectEnable === "true" ? "✓" : "—"}</td></tr>`).join("")}</tbody></table></div></div>`; }).join("")}
   <div class="card"><div class="card-h"><h2>Tất cả thiết bị theo tầng</h2><small>${K.length} thiết bị</small></div>${Object.entries(byFloor).map(([fl, arr]) => `<div class="lbl" style="margin-top:10px;color:${floorC(fl)}">${esc(fl)} · ${arr.length}</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tên</th><th>Loại</th><th>Hãng</th><th>Của ai</th><th>WiFi</th><th>MAC</th><th>Lần đầu</th><th>Lần cuối</th></tr></thead><tbody>${arr.map((k) => `<tr data-dev="${k.mac}" style="cursor:pointer"><td><b>${esc(k.name)}</b></td><td>${esc(S.d.kinds?.[k.kind] || k.kind)}</td><td>${esc(k.vendor)}</td><td>${esc(person(k.owner)?.name || "")}</td><td>${esc(k.ssid)}</td><td class="num">${fmtMac(k.mac)}</td><td>${timeVN(k.firstSeen)}</td><td>${ago(k.lastSeen)}</td></tr>`).join("")}</tbody></table></div>`).join("") || '<div class="empty">Chưa có dữ liệu</div>'}</div>`;
 }
@@ -1300,8 +1313,9 @@ function bind(root) {
 
 /* ---------- Khởi động ---------- */
 async function boot() {
+  S._tabChanged = true;
   shell(); render();
-  try { await load("fast"); } catch (e) { toast(e.message, 1); }
+  try { await load("fast"); } catch (e) { toast(e.message, 1); if (!S.me) return; }
   load(); startPolling();
   if (typeof newsCheck === "function") newsCheck();
 }
@@ -1327,7 +1341,8 @@ setInterval(verCheck, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) verCheck(); });
 
 /* ---------- Cầu nối app tổng Nhà Mình: trạng thái + đồng bộ Sáng/Tối ---------- */
-const HUB_ORIGIN = (() => { try { const o = (location.ancestorOrigins && location.ancestorOrigins[0]) || new URL(document.referrer).origin; return o === "https://xuan-san.giadinhxuan.workers.dev" ? o : "https://nha-minh.giadinhxuan.workers.dev"; } catch { return "https://nha-minh.giadinhxuan.workers.dev"; } })(); // mở trong trang tổng Xuân San (/ninesouth) hoặc link cũ Nhà Ninesouth
+const HUB_ORIGINS = new Set(["https://nha-minh.giadinhxuan.workers.dev", "https://xuan-san.giadinhxuan.workers.dev"]);
+let HUB_ORIGIN = (() => { try { const o = (location.ancestorOrigins && location.ancestorOrigins[0]) || new URL(document.referrer).origin; return HUB_ORIGINS.has(o) ? o : "https://nha-minh.giadinhxuan.workers.dev"; } catch { return "https://nha-minh.giadinhxuan.workers.dev"; } })(); // mở trong trang tổng Xuân San (/ninesouth) hoặc link cũ Nhà Ninesouth
 let hubLast = "";
 function toHub(line, tone, alert) {
   if (window.parent === window) return;
@@ -1355,7 +1370,8 @@ function applyTheme(t, notifyHub = false) {
 }
 function toggleTheme() { applyTheme(getTheme() === "dark" ? "light" : "dark", true); }
 window.addEventListener("message", (e) => {
-  if (e.origin !== HUB_ORIGIN || !e.data) return;
+  if (!HUB_ORIGINS.has(e.origin) || !e.data) return;
+  HUB_ORIGIN = e.origin;
   if (e.data.type === "nhaminh:theme" && (e.data.theme === "light" || e.data.theme === "dark")) {
     applyTheme(e.data.theme, false);
   }

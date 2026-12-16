@@ -837,13 +837,44 @@ async function handle(req: Request): Promise<Response> {
 
 // Tự thoát sau 15 phút không dùng: chỉ request có người đang thao tác (app gửi x-active: 1) mới được gia hạn phiên.
 // Request app tự gọi nền (15 giây/lần) không gia hạn → để máy yên 15 phút là phiên hết, phải mở khoá lại.
+const ALLOWED_CORS = new Set([
+  "https://nha-minh.giadinhxuan.workers.dev",
+  "https://xuan-san.giadinhxuan.workers.dev",
+])
+const corsHeaders = (req: Request, url: URL): Record<string, string> => {
+  const o = req.headers.get("origin")
+  if (!o || (o !== url.origin && !ALLOWED_CORS.has(o))) return {}
+  return {
+    "Access-Control-Allow-Origin": o,
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
+  }
+}
+
 export default async (req: Request) => {
+  const url = new URL(req.url)
+  const cors = corsHeaders(req, url)
+  if (req.method === "OPTIONS") {
+    const o = req.headers.get("origin")
+    if (o && !cors["Access-Control-Allow-Origin"]) return new Response(null, { status: 403, headers: SEC_HEADERS })
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...SEC_HEADERS,
+        ...cors,
+        "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, x-active",
+        "Access-Control-Max-Age": "86400",
+      },
+    })
+  }
   const res = await handle(req)
-  if (req.headers.get("x-active") !== "1" || res.status === 401 || res.headers.has("Set-Cookie")) return res
-  const s = await readSession(req).catch(() => null)
-  if (!s) return res
+  const needExtend = req.headers.get("x-active") === "1" && res.status !== 401 && !res.headers.has("Set-Cookie")
+  const s = needExtend ? await readSession(req).catch(() => null) : null
+  if (!Object.keys(cors).length && !s) return res
   const h = new Headers(res.headers)
-  h.set("Set-Cookie", setCookie(makeToken({ id: s.uid, role: s.role }), s.role))
+  for (const [k, v] of Object.entries(cors)) h.set(k, v)
+  if (s) h.set("Set-Cookie", setCookie(makeToken({ id: s.uid, role: s.role }), s.role))
   return new Response(res.body, { status: res.status, headers: h })
 }
 

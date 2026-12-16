@@ -103,7 +103,7 @@ export default {
     }
     const res = await env.ASSETS.fetch(request)
     const h = new Headers(res.headers)
-    h.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self' https://xuan-san.giadinhxuan.workers.dev https://nha-minh.giadinhxuan.workers.dev; base-uri 'self'; object-src 'none'")
+    h.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://link-ip.nextdns.io; frame-ancestors 'self' https://xuan-san.giadinhxuan.workers.dev https://nha-minh.giadinhxuan.workers.dev; base-uri 'self'; object-src 'none'")
     h.set("X-Content-Type-Options", "nosniff")
     h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     h.set("Referrer-Policy", "strict-origin-when-cross-origin")

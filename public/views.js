@@ -92,7 +92,7 @@ function devPage(parentMode) {
     const main = S.devF === "all" ? arr.filter((c) => !isIotC(c)) : arr, iot = S.devF === "all" ? arr.filter(isIotC) : [];
     return `<div class="card dev-floor"><div class="card-h"><span class="floor-ic" style="background:${floorC(r.floor)};width:32px;height:32px;border-radius:10px">${I.router}</span><h2>${esc(r.floor)}</h2><div class="grow"></div><span class="chip">${arr.length}</span></div>
       ${main.length ? `<div class="list">${main.map(row).join("")}</div>` : `<div class="meta">${arr.length ? "" : "Không có thiết bị"}</div>`}
-      ${iot.length ? `<details class="dev-iot"><summary>${I.camera}<span>${iot.length} camera & thiết bị thông minh</span>${I.chev}</summary><div class="list">${iot.map(row).join("")}</div></details>` : ""}</div>`;
+      ${iot.length ? `<details class="dev-iot" data-iot-floor="${esc(r.floor)}"${S.iotOpen?.[r.floor] ? " open" : ""}><summary>${I.camera}<span>${iot.length} camera & thiết bị thông minh</span>${I.chev}</summary><div class="list">${iot.map(row).join("")}</div></details>` : ""}</div>`;
   };
   const counts = { all: clients().length, use: clients().filter((c) => !isIotC(c)).length, iot: clients().filter(isIotC).length, blocked: clients().filter((c) => bs.has(c.mac)).length };
   return `<div class="toolbar"><input class="search" id="q" placeholder="Tìm tên, IP, hãng, của ai…" value="${esc(S.q || "")}" autocomplete="off">
@@ -142,4 +142,5 @@ function bindViews(root) {
   $$("[data-devf]", root).forEach((b) => (b.onclick = () => { S.devF = b.dataset.devf; render(); }));
   $$("[data-devtab]", root).forEach((b) => (b.onclick = () => { S.devTab = b.dataset.devtab; render(); }));
   $$("[data-logf]", root).forEach((b) => (b.onclick = () => { S.logF = b.dataset.logf; render(); }));
+  $$("details.dev-iot[data-iot-floor]", root).forEach((d) => d.addEventListener("toggle", () => { (S.iotOpen ||= {})[d.dataset.iotFloor] = d.open; }));
 }

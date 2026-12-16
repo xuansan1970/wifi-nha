@@ -1,6 +1,6 @@
 // Service worker: giữ khung app để mở nhanh & mở được khi mạng chập chờn. Không cache API.
-const C = "wn-v95";
-const SHELL = ["/", "/theme-init.js", "/app.css", "/ios.css?v=10", "/ios-sa.js?v=1", "/app.js?v=2", "/faceid.js", "/news.js", "/parent.css", "/parent.js", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/nm-glass.css?v=2", "/nm-skin.css", "/layout.css?v=2", "/polish.css?v=3", "/nm-fx.js?v=2", "/icon.svg", "/manifest.webmanifest"];
+const C = "wn-v96";
+const SHELL = ["/", "/theme-init.js", "/app.css?v=2", "/ios.css?v=10", "/ios-sa.js?v=1", "/app.js?v=3", "/faceid.js", "/news.js", "/parent.css?v=2", "/parent.js", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/nm-glass.css?v=2", "/nm-skin.css", "/layout.css?v=3", "/polish.css?v=4", "/nm-fx.js?v=2", "/icon.svg", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

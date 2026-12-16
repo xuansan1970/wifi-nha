@@ -33,7 +33,7 @@
 .lim-bar i{position:absolute;top:0;bottom:0;background:var(--ok);border-radius:99px}
 .lim-bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.7}
 .lim-ax{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)}
-.lim-win{display:grid;grid-template-columns:1fr auto 1fr 44px;gap:8px;align-items:center;margin-bottom:8px}
+.lim-win{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:8px}
 .lim-win span{font-size:13px;color:var(--mut)}
 @media (max-width:899px){.pz-grid{grid-template-columns:1fr}}
 @media (max-width:719px){
