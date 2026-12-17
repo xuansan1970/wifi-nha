@@ -114,8 +114,7 @@ html.nm:not(.nm-settled) .nm-rise{animation:nm-rise .5s var(--nm-ease) both;anim
 .nm-tilting{transform-style:preserve-3d;will-change:transform}
 
 /* nút nhún khi bấm */
-.nm-press{transition:transform .32s var(--nm-spring)!important}
-.nm-press:active{transform:scale(.955)!important;transition-duration:.08s!important}
+.nm-press:not(.sw):not(.nm-tilting):active{transform:scale(.955)!important;transition:transform .08s var(--nm-ease)!important}
 
 /* chữ gradient cho tiêu đề nhấn */
 .nm-grad-text{background:var(--nm-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -124,8 +123,12 @@ html.nm:not(.nm-settled) .nm-rise{animation:nm-rise .5s var(--nm-ease) both;anim
 html.nm *{scrollbar-width:thin;scrollbar-color:var(--nm-line2) transparent}
 html.nm ::selection{background:var(--nm-pri-soft)}
 
+@media (prefers-reduced-transparency:reduce){
+  .nm-glass{background:var(--nm-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+  html.nm body::before{display:none}
+}
 @media (prefers-reduced-motion:reduce){
   html.nm body::before{animation:none}
-  .nm-rise,.nm-swap > *,.nm-ripple{animation:none!important}
+  .nm-rise,.nm-swap > *,.nm-ripple,.chip.ok .dot,.chip.ok i,.ss-dot,.is-on .pz-dot{animation:none!important}
   .nm-tilting{transform:none!important}
 }

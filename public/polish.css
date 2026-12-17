@@ -104,11 +104,10 @@ b,strong{font-weight:600}
 .chips,.seg,.filters,.pills{scrollbar-width:none}
 .chips::-webkit-scrollbar,.seg::-webkit-scrollbar,.filters::-webkit-scrollbar,.pills::-webkit-scrollbar{display:none}
 /* Điện thoại: 4 nút lọc (Tất cả · Đang dùng mạng · Camera & IoT · Đang chặn) xếp lưới 2×2, không cắt chữ */
-@media (max-width:480px){.seg.dev-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.seg.dev-seg button{padding:0 8px}}
-/* Chừa chỗ cho thanh tab nổi ở mọi tab */
-@media (max-width:719px){body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}}
+@media (max-width:480px){.seg.dev-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.seg.dev-seg button{padding:0 8px}.live-row{grid-template-columns:auto minmax(0,1fr)}.live-row .rr{grid-column:2;justify-self:start;margin-top:4px}.live-row .rr .btn .lbl{display:inline}}
+/* Chừa chỗ cho thanh tab nổi bằng .main (không nhân đôi padding với body) */
 /* Thống nhất Dark Mode Navy-Slate & nút hành động chữ trắng trên nền Apple Blue */
-:root,:root[data-theme="light"]{--nm-pri:#0088FF;--nm-pri2:#006EE6;--nm-ok:#34C759;--nm-grad:linear-gradient(180deg,#1A96FF 0%,#0088FF 100%)}
+:root,:root[data-theme="light"]{--nm-pri:#0088FF;--nm-pri2:#006EE6;--nm-ok:#1E7E34;--nm-grad:linear-gradient(180deg,#1A96FF 0%,#0088FF 100%)}
 :root[data-theme="dark"]{--nm-bg:#0F1422;--nm-bg2:#161D30;--nm-solid:#1A2134;--nm-ink:#F2F5FB;--nm-ink2:#D3DAE8;--nm-mute:#94A3B8;--nm-faint:#64748B;--nm-glass-a:rgba(26,33,52,.86);--nm-glass-b:rgba(20,27,45,.76);--nm-pri:#0091FF;--nm-pri2:#40A9FF;--nm-ok:#30D158;--nm-grad:linear-gradient(180deg,#2BA4FF 0%,#0091FF 100%)}
 .btn.pri,:root[data-theme="dark"] .btn.pri{color:#FFFFFF!important}
 html.embed [data-act="theme"],html.embed #themeBtn,html.embed #themeBtn2,html.embed #themeBtn3{display:none!important}

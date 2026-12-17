@@ -250,18 +250,19 @@ async function apply(f: Family, scene: Scene, ignoreLimits = false) {
   f.ghost = byGid([...f.ghost.map((t) => ({ gid: t.gid, ssidIds: t.ssidIds.filter((id) => !un.has(gk(t.gid, id))) })), ...hiddenNow])
   f.on = enable
   const hid = ghostSet({ ghost: hiddenNow })
+  const onSet = new Set(okRefs.flatMap((t) => t.ssidIds.map((id) => gk(t.gid, id))))
+  const outSet = new Set(okOut.flatMap((o) => o.ssidIds.map((id) => gk(o.gid, id))))
   await patchSnapshot((sn) => {
-    for (const t of okRefs)
-      for (const r of sn.routers)
-        if (r.gid === t.gid)
-          for (const x of r.ssids) {
-            if (t.ssidIds.includes(x.id)) x.enable = enable
-            if (okOut.some((o) => o.gid === r.gid && o.ssidIds.includes(x.id))) x.enable = false
-            if (un.has(gk(r.gid, x.id))) x.hidden = false
-            if (hid.has(gk(r.gid, x.id))) x.hidden = true
-          }
+    for (const r of sn.routers)
+      for (const x of r.ssids) {
+        const k = gk(r.gid, x.id)
+        if (onSet.has(k)) x.enable = enable
+        if (outSet.has(k)) x.enable = false
+        if (un.has(k)) x.hidden = false
+        if (hid.has(k)) x.hidden = true
+      }
   })
-  return { n: okRefs.reduce((a, t) => a + t.ssidIds.length, 0), out: okOut.reduce((a, t) => a + t.ssidIds.length, 0), failed }
+  return { n: onSet.size, out: outSet.size, lim: [...outSet], failed }
 }
 
 const hhmm = (ms: number) => vn(ms).hm
@@ -274,7 +275,7 @@ export async function setScene(scene: Scene, by: string): Promise<LogItem> {
   try {
     const r = await apply(f, scene)
     f.grant = null
-    f.lim = []
+    f.lim = r.lim
     f.changedAt = t
     f.changedBy = by
     await saveFamily(f)
@@ -325,8 +326,9 @@ export async function endGrant(by: string, reason: string): Promise<LogItem | nu
   if (!f.grant) return null
   const want = modeAt(f, t, f.grant.prev)
   try {
-    await apply(f, want) // về chế độ: kể cả tắt lại WiFi đang ngoài giờ dùng
+    const r = await apply(f, want) // về chế độ: kể cả tắt lại WiFi đang ngoài giờ dùng
     f.grant = null
+    f.lim = r.lim
     f.changedAt = t
     f.changedBy = by
     await saveFamily(f)
@@ -488,17 +490,17 @@ export async function tickFamily(from: number, to: number, now: number): Promise
   let cur = await currentScene(f)
   for (let m = from; m <= to; m += 60000) {
     const { hm, dow } = vn(m)
-    for (const r of rules) {
+    const edge = rules.find((r) => {
       const d = r.days?.length ? r.days : ALL
-      const off = r.offAt === hm && d.includes(dow)
-      const on = r.onAt === hm && d.includes(r.onAt <= r.offAt ? prevDay(dow) : dow)
-      if (!off && !on) continue
-      const want: Scene = off ? r.mode : "on"
-      if (want === cur) continue
-      const l = await setScene(want, `Lịch “${r.name}”`)
-      logs.push({ ...l, role: "system" })
-      if (l.ok) cur = want
-    }
+      return (r.offAt === hm && d.includes(dow)) || (r.onAt === hm && d.includes(r.onAt <= r.offAt ? prevDay(dow) : dow))
+    })
+    if (!edge) continue
+    const hit = inOffWindow(rules, m)
+    const want: Scene = hit?.mode ?? "on"
+    if (want === cur) continue
+    const l = await setScene(want, `Lịch “${hit?.name || edge.name}”`)
+    logs.push({ ...l, role: "system" })
+    if (l.ok) cur = want
   }
   // Bù lần đổi bị lỡ (cron trễ >10′, router offline đúng giờ…): mạng đang khác lịch mà chưa ai bấm tay sau lần đổi gần nhất
   const f2 = await loadFamily()

@@ -71,8 +71,17 @@ export async function applySsidLimit(game: boolean) {
   if (prev && prev.on === game) return { changed: false }
   const errs: string[] = []
   let n = 0
-  for (const gid of await R.listProjects().then((p: any[]) => p.map((x) => x.gid))) {
-    for (const ss of await R.listSsids(gid).catch(() => [] as any[])) {
+  const projects = await R.listProjects()
+  if (!projects.length) errs.push("no projects")
+  for (const gid of projects.map((x: any) => x.gid)) {
+    let ssids: any[] = []
+    try {
+      ssids = await R.listSsids(gid)
+    } catch (e: any) {
+      errs.push(`router ${gid}: ${e?.message || e}`)
+      continue
+    }
+    for (const ss of ssids) {
       if (isIotSsid(ss) || isPrivateSsid(ss)) continue
       try {
         await R.updateSsid(gid, ss.id, game

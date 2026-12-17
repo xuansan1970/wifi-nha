@@ -7,16 +7,21 @@
   try {
     if (window.self !== window.top) return;
     if (!(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) return;
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!isIOS) return;
     const d = document.documentElement;
     d.classList.add("sa");
     const fit = () => {
-      const lo = Math.min(screen.width, screen.height), hi = Math.max(screen.width, screen.height);
-      d.style.setProperty("--app-h", Math.max(innerHeight >= innerWidth ? hi : lo, innerHeight) + "px");
+      const hi = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      const short = hi - innerHeight;
+      const h = !matchMedia("(pointer: fine)").matches && short > 0 && short <= 90 ? hi : innerHeight;
+      d.style.setProperty("--app-h", h + "px");
     };
     fit();
     addEventListener("resize", fit);
     addEventListener("orientationchange", () => setTimeout(fit, 300));
     const wrap = () => {
+      if (!d.classList.contains("sa")) return;
       if (document.getElementById("sa-scroll")) return;
       const box = document.createElement("div");
       box.id = "sa-scroll";

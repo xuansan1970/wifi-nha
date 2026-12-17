@@ -72,6 +72,7 @@
     const paint = () => {
       raf = 0; if (!cur || !ev) return;
       const r = cur.getBoundingClientRect();
+      if (!r.width || !r.height) return;
       const x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5;
       cur.style.transform = `perspective(1100px) rotateY(${(x * MAX).toFixed(2)}deg) rotateX(${(-y * MAX).toFixed(2)}deg) translateY(-3px)`;
       cur.style.setProperty("--nm-mx", ((x + .5) * 100).toFixed(1) + "%");

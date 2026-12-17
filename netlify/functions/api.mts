@@ -174,7 +174,7 @@ async function view(snapMaxAge: number, s: Session, clientIp = "") {
       }))
     : snap.routers.map((r: any) => ({ ...r, ssids: r.ssids.map((x: any) => ({ ...x, private: isPrivateSsid(x), ghost: ghost.has(`${r.gid}:${x.id}`) })) }))
   let notif: any = null
-  {
+  if (!parent) {
     const [log, seen] = await Promise.all([getLog(), getJSON<number>(`seen-${s.uid}`, 0)])
     const items = log.filter((l) => l.role === "parent").slice(0, 40)
     notif = { unread: items.filter((l) => l.t > seen).length, items, seen }
@@ -227,6 +227,7 @@ async function handle(req: Request): Promise<Response> {
         h.ok ? 200 : 503,
       )
     }
+    if (path === "/session" && m === "GET") return json({ me: await readSession(req) })
     if (path === "/users" && m === "GET") return json({ users: await publicUsers() })
     if (path === "/login" && m === "POST") {
       const ip = req.headers.get("cf-connecting-ip") ?? "?"
@@ -417,7 +418,6 @@ async function handle(req: Request): Promise<Response> {
       )
       await L([log])
       if (!log.ok) throw new Http(502, log.text)
-      await markManual(s.name).catch(() => {})
       return json({ ok: true })
     }
     if (path === "/unblock" && m === "POST") {
@@ -542,19 +542,20 @@ async function handle(req: Request): Promise<Response> {
 
     if (path === "/wifi/toggle" && m === "POST") {
       const gid = Number(body.gid)
+      const ssidId = Number(body.ssidId)
       if (!(await gids()).includes(gid)) throw new Http(400, "Router không hợp lệ")
-      if (parent) {
-        const snap = await getSnapshot(10 * 60_000)
-        const ss = snap.routers.find((r: any) => r.gid === gid)?.ssids.find((x: any) => x.id === Number(body.ssidId))
-        if (!ss || !isFamilySsid(gid, ss, ghostSet(await loadFamily()))) throw new Http(403, "WiFi này chỉ Xuân San chỉnh được")
-      }
-      if (body.enable) await unghost(gid, Number(body.ssidId)).catch(() => {})
+      const [snap, fam] = await Promise.all([getSnapshot(10 * 60_000), loadFamily()])
+      const ss = snap.routers.find((r: any) => r.gid === gid)?.ssids.find((x: any) => x.id === ssidId)
+      const isFam = !!(ss && isFamilySsid(gid, ss, ghostSet(fam)))
+      if (parent && !isFam) throw new Http(403, "WiFi này chỉ Xuân San chỉnh được")
+      if (body.enable) await unghost(gid, ssidId).catch(() => {})
       const log = await exec(
-        { kind: "wifi", enable: !!body.enable, targets: [{ gid, ssidIds: [Number(body.ssidId)] }], label: String(body.name || "").slice(0, 40) },
+        { kind: "wifi", enable: !!body.enable, targets: [{ gid, ssidIds: [ssidId] }], label: String(body.name || "").slice(0, 40) },
         s.name,
       )
       await L([log])
       if (!log.ok) throw new Http(502, log.text)
+      if (isFam) await markManual(s.name).catch(() => {})
       return json({ ok: true })
     }
     // ---- Gia đình: người, thiết bị, giờ nghỉ, giới hạn giờ (Ba Mẹ cũng dùng được) ----

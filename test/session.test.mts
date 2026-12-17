@@ -8,6 +8,17 @@ const mem = new Map<string, any>()
 ;(globalThis as any).__CF_DO = {
   get: async (k: string) => mem.get(k),
   put: async (k: string, v: any) => void mem.set(k, structuredClone(v)),
+  bump: async (k: string, w: number) => {
+    const c = mem.get(k)
+    const cur = c && Date.now() - c.start <= w ? { n: c.n + 1, start: c.start } : { n: 1, start: Date.now() }
+    mem.set(k, cur)
+    return cur
+  },
+  peek: async (k: string, w: number) => {
+    const c = mem.get(k)
+    return c && Date.now() - c.start <= w ? c : { n: 0, start: 0 }
+  },
+  clear: async (k: string) => void mem.delete(k),
   auditAdd: async () => {},
 }
 process.env.APP_SECRET = "test-secret-0123456789abcdef"
@@ -94,4 +105,27 @@ test("chặn 1 máy = chặn mọi địa chỉ WiFi của máy đó; tên chung
   assert.deepEqual(siblingMacs(["aa0000000006"], devices, { aa0000000006: { name: "San’s MacBook Pro" }, aa0000000007: { name: "San’s MacBook Pro" } }).sort(), ["aa0000000006", "aa0000000007"])
   const routers = [{ gid: 1, name: "T2", blocked: ["aa0000000001"], clients: [{ mac: "aa0000000009", rawName: "MacBook Pro của San", ssid: "TV" }, { mac: "aa0000000005", rawName: "Macbook Air Jerry" }, { mac: "aa0000000001", rawName: "MacBook Pro của San" }] }]
   assert.deepEqual(findFollowers(routers, new Set(["macbook pro của san"])), [{ mac: "aa0000000009", name: "MacBook Pro của San", ssid: "TV", router: "T2" }])
+})
+
+test("GET /session trả 200 { me: null } khi chưa đăng nhập (không 401), giữ 401 ở /me", async () => {
+  const rSess0 = await call("/session", "")
+  assert.equal(rSess0.status, 200)
+  assert.equal(((await rSess0.json()) as any).me, null)
+  const rMe0 = await call("/me", "")
+  assert.equal(rMe0.status, 401)
+
+  const ck = await cookieOf("san")
+  const rSess1 = await call("/session", ck)
+  assert.equal(rSess1.status, 200)
+  assert.equal(((await rSess1.json()) as any).me.uid, "san")
+})
+
+test("WN-26: giới hạn sai PIN phụ huynh gộp chung rổ bame giữa ba, me và bame", async () => {
+  const { login } = await import("../netlify/functions/lib/auth.mts")
+  const ip = "198.51.100.77"
+  for (let i = 0; i < 3; i++) assert.ok(!(await login("ba", "9999", ip)).user)
+  for (let i = 0; i < 2; i++) assert.ok(!(await login("me", "9999", ip)).user)
+  const locked = await login("bame", "2222", ip)
+  assert.ok(!locked.user, "thử sai cộng dồn ba+me đủ 5 lần phải khoá chung tài khoản bame")
+  assert.match(locked.error || "", /Sai quá nhiều lần|khoá/)
 })

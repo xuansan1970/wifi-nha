@@ -27,7 +27,7 @@ function sessionBar() {
       ${pct != null ? `<div class="ss-bar"><i data-cdbar="${x.start}:${x.until}" style="width:${pct}%;background:${x.c}"></i></div>` : ""}</div>
       <b class="ss-cd num" data-cd="${x.until}">${cdText(x.until - Date.now())}</b></div>`;
   };
-  return `<div class="ss-card" role="status" aria-live="polite"><div class="ss-h"><span class="ss-dot"></span>Đang chạy <span class="chip">${L.length}</span></div>${L.slice(0, 2).map(row).join("")}${L.length > 2 ? `<details class="ss-more"${S.ssOpen ? " open" : ""}><summary>+${L.length - 2} việc khác</summary>${L.slice(2).map(row).join("")}</details>` : ""}</div>`;
+  return `<div class="ss-card" role="region" aria-label="Tiến trình đang chạy"><div class="ss-h"><span class="ss-dot"></span>Đang chạy <span class="chip">${L.length}</span></div>${L.slice(0, 2).map(row).join("")}${L.length > 2 ? `<details class="ss-more"${S.ssOpen ? " open" : ""}><summary>+${L.length - 2} việc khác</summary>${L.slice(2).map(row).join("")}</details>` : ""}</div>`;
 }
 
 // Gắn thẻ ngay dưới tiêu đề trang đầu (mọi tài khoản)
@@ -44,6 +44,7 @@ document.addEventListener("toggle", (e) => { if (e.target?.classList?.contains("
 // Đồng hồ chạy từng giây; hết giờ thì tải lại để lấy trạng thái mới từ server
 let _ssReload = 0;
 setInterval(() => {
+  if (document.hidden || !S.me) return;
   const els = document.querySelectorAll("[data-cd]");
   if (!els.length) return;
   const now = Date.now();

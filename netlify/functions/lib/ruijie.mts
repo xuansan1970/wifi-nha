@@ -1,6 +1,6 @@
 // Ruijie Cloud client — dùng đúng các API mà web cloud-as.ruijienetworks.com đang gọi.
 import { constants, publicEncrypt } from "node:crypto"
-import { envGet, getJSON, setJSON } from "./store.mts"
+import { envGet, getJSON, reqCache, setJSON } from "./store.mts"
 
 const BASE = "https://cloud-as.ruijienetworks.com"
 const SERVICE = `${BASE}/webproxy/sso/back?rewrite=off&back=${encodeURIComponent(BASE + "/macc5/adminIntl/#/theme-gateway")}`
@@ -132,18 +132,31 @@ async function login(): Promise<Jar> {
 
 
 let sessionAt = 0
+const SESS_RC = "__ruijie_session"
 async function getSession(force = false): Promise<Jar> {
-  if (!force) {
-    const s: any = await getJSON<any>("session", null)
-    if (s?.jar?.LT_SESSION && Date.now() - s.at < 6 * 3600_000) {
-      sessionAt = s.at
-      return s.jar
+  const rc = reqCache()
+  if (force && rc) rc.delete(SESS_RC)
+  if (!force && rc?.has(SESS_RC)) return rc.get(SESS_RC)
+  const p: Promise<Jar> = (async () => {
+    if (!force) {
+      const s: any = await getJSON<any>("session", null)
+      if (s?.jar?.LT_SESSION && Date.now() - s.at < 6 * 3600_000) {
+        sessionAt = s.at
+        return s.jar
+      }
     }
+    const jar = await login()
+    sessionAt = Date.now()
+    await setJSON("session", { jar, at: sessionAt })
+    return jar
+  })()
+  if (rc) rc.set(SESS_RC, p)
+  try {
+    return await p
+  } catch (e) {
+    if (rc?.get(SESS_RC) === p) rc.delete(SESS_RC)
+    throw e
   }
-  const jar = await login()
-  sessionAt = Date.now()
-  await setJSON("session", { jar, at: sessionAt })
-  return jar
 }
 
 const AUTH_RE = /login|logout|session|expire|token|unauthor|not\s*log|re-?log|登录|过期/i

@@ -43,8 +43,10 @@ const newsUnseen = () => (S.newsSeen ? newsFor().filter((n) => !S.newsSeen.inclu
 // 1 nhóm = 1 thẻ: icon màu + tên tính năng + số cập nhật mới; bên trong là các cập nhật nhỏ
 const newsGroup = (g, isFresh, open) => {
   const nf = g.items.filter(isFresh).length;
-  return `<details class="news-i news-g${nf ? " fresh" : ""}" style="--nc:${g.c || "var(--pri)"}"${open || nf ? " open" : ""}><summary><span class="news-ic">${I[g.ic] || I.spark}</span><div class="news-b"><div class="news-t">${esc(g.title)}${nf ? ` <span class="news-new">${nf} MỚI</span>` : ""}</div><div class="news-d">${g.items.length} cập nhật · gần nhất ${esc(g.items[0].date)}</div></div></summary><ul class="news-sub">${g.items.map((n) => `<li${isFresh(n) ? ' class="fresh"' : ""}><div class="news-d">${esc(n.date)}${isFresh(n) ? ' <span class="news-new">MỚI</span>' : ""}</div><p>${esc(n.text)}</p></li>`).join("")}</ul></details>`;
+  const isOpen = S.newsOpen && g.g in S.newsOpen ? S.newsOpen[g.g] : (open || !!nf);
+  return `<details class="news-i news-g${nf ? " fresh" : ""}" data-news-g="${esc(g.g)}" style="--nc:${g.c || "var(--pri)"}"${isOpen ? " open" : ""}><summary><span class="news-ic">${I[g.ic] || I.spark}</span><div class="news-b"><div class="news-t">${esc(g.title)}${nf ? ` <span class="news-new">${nf} MỚI</span>` : ""}</div><div class="news-d">${g.items.length} cập nhật · gần nhất ${esc(g.items[0]?.date || "")}</div></div></summary><ul class="news-sub">${g.items.map((n) => `<li${isFresh(n) ? ' class="fresh"' : ""}><div class="news-d">${esc(n.date)}${isFresh(n) ? ' <span class="news-new">MỚI</span>' : ""}</div><p>${esc(n.text)}</p></li>`).join("")}</ul></details>`;
 };
+document.addEventListener("toggle", (e) => { const d = e.target; if (d?.dataset?.newsG) (S.newsOpen ||= {})[d.dataset.newsG] = d.open; }, true);
 async function newsMark(ids) {
   if (!ids.length) return;
   S.newsSeen = [...new Set([...(S.newsSeen || []), ...ids])];

@@ -76,7 +76,8 @@ const PARENT_TABS = noCam([["home", "Điều khiển", "power"], ["family", "Cá
 // Điện thoại: 5 tab, mỗi tab một việc — Mạng (bật/tắt, bấm 1 lần + chặn game nhanh, hẹn giờ) · WiFi (từng WiFi, modem, router, giờ nghỉ) · Chặn (game, máy đang chặn, các con) · Thiết bị · Thêm (hoạt động, nhật ký, tin mới, cài đặt)
 const MOBILE_TABS = [["home", "Tổng quan", "power"], ["wifi", "WiFi", "wifi"], ["block", "Chặn", "lock"], ["devices", "Thiết bị", "devices"], ["more", "Thêm", "gear"]];
 const MOBILE_ADMIN = MOBILE_TABS.map((t) => t[0]);
-const PHONE_MQ = matchMedia("(max-width:719px)");
+const EMBED = document.documentElement.classList.contains("embed");
+const PHONE_MQ = matchMedia(EMBED ? "(max-width:639px)" : "(max-width:719px)");
 const isPhone = () => PHONE_MQ.matches;
 // Ba Mẹ ngang quyền Xuân San: cùng giao diện, cùng chức năng. isOwner chỉ còn dùng cho eWeb + kho dữ liệu thô.
 const isOwner = () => S.me?.role === "admin";
@@ -101,7 +102,13 @@ async function api(path, opt = {}) {
     });
     let j = {};
     try { j = await r.json(); } catch {}
-    if (r.status === 401 && !path.startsWith("/login") && !path.startsWith("/webauthn/login") && path !== "/me") { S.me = null; renderLogin(); throw new Error("Phiên đăng nhập đã hết"); }
+    if (r.status === 401 && !path.startsWith("/login") && !path.startsWith("/webauthn/login") && path !== "/me" && path !== "/session") {
+      clearInterval(S.poll);
+      S.me = null; S.d = null; S.accounts = null; S.fidKeys = null; S._unread = null; S._news = null;
+      closeSheet(); destroyCamPcs(); toggleWebSiren(false);
+      renderLogin();
+      throw new Error("Phiên đăng nhập đã hết");
+    }
     if (!r.ok) throw new Error(j.error || "Lỗi " + r.status);
     return j;
   } catch (e) {
@@ -127,7 +134,7 @@ function dur(min) { min = Math.max(0, Math.round(min)); return min >= 60 ? `${Ma
 const left = (ms) => dur((ms - Date.now()) / 60000);
 function bytes(b) { if (!b) return "0 B"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(b < 10 && i ? 1 : 0) + " " + u[i]; }
 function sig(r) { if (r == null) return ""; const n = r >= -55 ? 4 : r >= -65 ? 3 : r >= -75 ? 2 : 1; return `<span class="sig" title="${r} dBm">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? "f" : ""}"></i>`).join("")}</span>`; }
-const fmtMac = (m) => String(m).toUpperCase().match(/.{2}/g).join(":");
+const fmtMac = (m) => (String(m || "").toUpperCase().match(/.{2}/g) || [String(m || "—")]).join(":");
 const timeVN = (t) => new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 
 /* ---------- Dữ liệu suy ra ---------- */
@@ -143,16 +150,20 @@ const usedMin = (macs) => macs.reduce((a, m) => Math.max(a, S.d?.usage?.[m] || 0
 function quotaOf(pid) { return (S.d?.rules || []).find((r) => r.type === "quota" && r.enabled && r.target?.kind === "person" && r.target.id === pid); }
 
 /* ---------- Tải dữ liệu (nhanh trước, mới sau) ---------- */
-let inflight = null;
+let inflight = null, _loadSeq = 0, _lastPing = Date.now(), _logoutP = null, _locking = false;
 async function load(mode) {
-  if (inflight && mode !== "force") return inflight;
+  if (inflight && (!mode || mode === "fast")) return inflight;
+  const seq = ++_loadSeq;
   const path = mode === "fast" ? "/view?fast=1" : mode === "force" ? "/refresh" : "/view";
-  inflight = (async () => {
+  const p = (async () => {
     try {
       const d = await api(path, mode === "force" ? { method: "POST", timeout: 45000 } : {});
+      if (seq < _loadSeq) return;
       S.d = d; S.me = d.me; S.err = null; S.at = Date.now();
-    } catch (e) { S.err = e.message; if (!S.d) throw e; }
-    finally { inflight = null; }
+      if (Date.now() - S.lastAct < 60000) _lastPing = Date.now();
+    } catch (e) { if (seq < _loadSeq) return; S.err = e.message; if (!S.d) throw e; }
+    finally { if (inflight === p) inflight = null; }
+    if (!S.me || seq < _loadSeq) return;
     if (S.tab === "cameras") {
       const sub = $(".top .sub");
       if (sub) {
@@ -165,11 +176,22 @@ async function load(mode) {
     }
     if (S.d?.routers) { const on = S.d.routers.filter((r) => r.online).length, n = S.d.routers.length, bl = S.d.blocked?.length || 0; toHub(`${on}/${n} router online · ${S.d.routers.reduce((a, r) => a + (r.clients?.length || 0), 0)} thiết bị`, on === n ? "ok" : "warn", on < n ? `${n - on} router mất kết nối` : bl ? `${bl} thiết bị đang chặn` : ""); }
   })();
-  return inflight;
+  inflight = p;
+  return p;
 }
 function startPolling() {
   clearInterval(S.poll);
-  S.poll = setInterval(() => { if (!document.hidden && S.me && !$("#scrim").classList.contains("show")) load(); }, 15000);
+  S.poll = setInterval(() => {
+    if (document.hidden || !S.me) return;
+    if ($("#scrim").classList.contains("show")) {
+      if (Date.now() - S.lastAct < 60000 && Date.now() - _lastPing > 4 * 60000) {
+        _lastPing = Date.now();
+        api("/me").catch(() => {});
+      }
+      return;
+    }
+    load();
+  }, 15000);
 }
 // Tự thoát sau 15 phút không thao tác (mọi tài khoản). Server cũng tự hết phiên — xem api.mts.
 const IDLE_MS = 15 * 60000;
@@ -182,44 +204,75 @@ document.addEventListener("visibilitychange", () => {
   if (idleTooLong()) { lockNow(); return; }
   if (Date.now() - S.at > 10000) load();
 });
-async function lockNow() { closeSheet(); destroyCamPcs(); toggleWebSiren(false); const uid = S.me?.uid; try { await api("/logout", { method: "POST" }); } catch {} S.me = null; S.d = null; renderLogin(uid); }
+async function lockNow() {
+  if (_locking) return;
+  _locking = true;
+  try {
+    clearInterval(S.poll);
+    closeSheet(); destroyCamPcs(); toggleWebSiren(false);
+    const uid = S.me ? (S.me.role === "admin" ? S.me.uid : "bame") : null;
+    S.me = null; S.d = null; S.accounts = null; S.fidKeys = null; S._unread = null; S._news = null;
+    _logoutP = api("/logout", { method: "POST" }).catch(() => {});
+    renderLogin(uid);
+  } finally { _locking = false; }
+}
 
 /* ---------- Đăng nhập ---------- */
+let _loginKb = null, _loginSeq = 0;
 async function renderLogin(pre) {
+  const seq = ++_loginSeq;
+  if (_loginKb) { document.removeEventListener("keydown", _loginKb); _loginKb = null; }
   toHub("Chưa đăng nhập", "idle");
   clearInterval(S.poll);
   let users = [];
   try { users = (await api("/users")).users; } catch (e) { users = []; }
+  if (seq !== _loginSeq || S.me) return;
   let uid = pre || localStorage.getItem("wn_uid") || users[0]?.id || "";
   if (!users.some((u) => u.id === uid)) uid = users[0]?.id || "";
-  let pin = "";
+  let pin = "", loggingIn = false;
   const root = $("#root");
   const draw = () => {
     root.innerHTML = `<div class="login"><div class="card">
       <img src="/icon.svg" width="56" height="56" alt="" style="border-radius:16px">
       <h1>WiFi Nhà</h1><div class="sub">Chọn tài khoản và nhập mã PIN</div>
-      <div class="who">${users.map((u, i) => `<button data-u="${u.id}" class="${u.id === uid ? "on" : ""}"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span>${esc(u.name)}</button>`).join("") || '<div class="err">Không tải được danh sách tài khoản</div>'}</div>
-      <div class="pinbox" id="pb">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? "f" : ""}"></i>`).join("")}</div>
-      <div class="err" id="le"></div>
-      <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join("")}<button class="k-ghost" data-k="c">Xoá</button><button data-k="0">0</button><button class="k-ghost" data-k="b">⌫</button></div>
+      <div class="who">${users.map((u, i) => `<button type="button" data-u="${u.id}" class="${u.id === uid ? "on" : ""}"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span>${esc(u.name)}</button>`).join("") || '<div class="err" role="alert">Không tải được danh sách tài khoản</div>'}</div>
+      <div class="pinbox" id="pb" aria-label="Mã PIN, ${pin.length}/4 chữ số">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? "f" : ""}"></i>`).join("")}</div>
+      <div class="err" id="le" role="alert"></div>
+      <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="k-ghost" data-k="c">Xoá</button><button type="button" data-k="0">0</button><button type="button" class="k-ghost" data-k="b" aria-label="Xoá một số">⌫</button></div>
       ${typeof fidLoginBtn === "function" ? fidLoginBtn() : ""}
     </div></div>`;
-    $$("[data-u]").forEach((b) => (b.onclick = () => { uid = b.dataset.u; pin = ""; draw(); }));
+    $$("[data-u]").forEach((b) => (b.onclick = () => { if (loggingIn) return; uid = b.dataset.u; pin = ""; draw(); }));
     $$("[data-k]").forEach((b) => (b.onclick = () => key(b.dataset.k)));
     if (typeof fidBindLogin === "function") fidBindLogin((me) => done(me, me.role === "admin" ? me.uid : "bame"), draw);
   };
-  const done = (me, u) => { localStorage.setItem("wn_uid", u); actSet(); S.me = me; S.tab = "home"; S._unread = null; document.removeEventListener("keydown", kb); boot(); };
+  const done = (me, u) => {
+    localStorage.setItem("wn_uid", u); actSet(); S.me = me; S.tab = "home"; S._unread = null; S._news = null; S.accounts = null; S.fidKeys = null;
+    if (_loginKb) { document.removeEventListener("keydown", _loginKb); _loginKb = null; }
+    boot();
+  };
   const key = async (k) => {
-    if (k === "c") pin = ""; else if (k === "b") pin = pin.slice(0, -1); else if (pin.length < 8) pin += k;
+    if (loggingIn || S.me) return;
+    if (k === "c") pin = ""; else if (k === "b") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+    const pb = $("#pb");
+    if (pb) pb.setAttribute("aria-label", `Mã PIN, ${pin.length}/4 chữ số`);
     $$("#pb i").forEach((x, i) => x.classList.toggle("f", i < pin.length));
     if (pin.length === 4) {
+      loggingIn = true;
       try {
+        if (_logoutP) await _logoutP;
         const r = await api("/login", { body: { uid, pin } });
         done(r.me, uid);
-      } catch (e) { $("#le").textContent = e.message; const pb = $("#pb"); pb.classList.remove("shake"); void pb.offsetWidth; pb.classList.add("shake"); pin = ""; setTimeout(() => $$("#pb i").forEach((x) => x.classList.remove("f")), 300); }
+      } catch (e) {
+        if ($("#le")) $("#le").textContent = e.message;
+        const box = $("#pb");
+        if (box) { box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake"); }
+        pin = "";
+        setTimeout(() => { if ($("#pb")) $("#pb").setAttribute("aria-label", "Mã PIN, 0/4 chữ số"); $$("#pb i").forEach((x) => x.classList.remove("f")); }, 300);
+      } finally { loggingIn = false; }
     }
   };
-  const kb = (e) => { if (S.me) return; if (/^\d$/.test(e.key)) key(e.key); else if (e.key === "Backspace") key("b"); };
+  const kb = (e) => { if (S.me || !$("#pb") || seq !== _loginSeq) return; if (/^\d$/.test(e.key)) key(e.key); else if (e.key === "Backspace") key("b"); };
+  _loginKb = kb;
   document.addEventListener("keydown", kb);
   draw();
 }
@@ -233,21 +286,21 @@ function shell() {
   $("#root").innerHTML = `<div class="shell ${isAdmin() ? "" : "simple"}">
     <aside class="side">
       <div class="brand"><img src="/icon.svg" alt=""><div><b>WiFi Nhà</b><small>3 tầng · Ruijie</small></div></div>
-      ${T.map(([k, l, ic]) => `<button class="nav ${S.tab === k ? "on" : ""}" data-tab="${k}" data-tip="${l}">${I[ic]}<span>${l}</span>${tabBadge(k, blockedN)}</button>`).join("")}
+      ${T.map(([k, l, ic]) => `<button class="nav ${S.tab === k ? "on" : ""}" data-tab="${k}" data-tip="${l}" title="${l}" aria-label="${l}">${I[ic]}<span>${l}</span>${tabBadge(k, blockedN)}</button>`).join("")}
       <div class="grow"></div>
-      ${isAdmin() ? `<button class="nav" id="bell" data-tip="Thông báo">${I.bell}<span>Thông báo</span>${S.d?.notif?.unread ? `<span class="badge">${S.d.notif.unread}</span>` : ""}</button>` : ""}
-      <button class="nav" id="themeBtn" data-tip="Giao diện">${getTheme() === "dark" ? I.sun : I.moon}<span>${getTheme() === "dark" ? "Giao diện Sáng" : "Giao diện Tối"}</span></button>
-      <div class="me"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${esc(ini(S.me.name))}</span><div><b>${esc(S.me.name)}</b><small>${isOwner() ? "Quản trị" : "Ba Mẹ · toàn quyền"}</small></div><button class="btn ghost sm icon" id="lo" title="Đăng xuất">${I.out}</button></div>
+      ${isOwner() ? `<button class="nav" id="bell" data-tip="Thông báo" title="Thông báo" aria-label="Thông báo">${I.bell}<span>Thông báo</span>${S.d?.notif?.unread ? `<span class="badge">${S.d.notif.unread}</span>` : ""}</button>` : ""}
+      <button class="nav" id="themeBtn" data-tip="Giao diện" title="Đổi giao diện" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}<span>${getTheme() === "dark" ? "Giao diện Sáng" : "Giao diện Tối"}</span></button>
+      <div class="me"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${esc(ini(S.me.name))}</span><div><b>${esc(S.me.name)}</b><small>${isOwner() ? "Quản trị" : "Ba Mẹ · toàn quyền"}</small></div><button class="btn ghost sm icon" id="lo" title="Đăng xuất" aria-label="Đăng xuất">${I.out}</button></div>
     </aside>
     <div>
-      <header class="mtop" id="mtop"><img src="/icon.svg" alt=""><b id="mt">WiFi Nhà</b><button class="btn ghost icon" id="themeBtn2" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button>${isAdmin() ? `<button class="btn ghost icon" id="bell2" aria-label="Thông báo" style="position:relative">${I.bell}${S.d?.notif?.unread ? `<span class="badge" style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;font-size:11px">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="rf2" aria-label="Làm mới">${I.refresh}</button><button class="btn ghost icon" id="lo2" aria-label="Đăng xuất" title="Đăng xuất">${I.out}</button></header>
+      <header class="mtop" id="mtop"><img src="/icon.svg" alt=""><b id="mt">WiFi Nhà</b><button class="btn ghost icon" id="themeBtn2" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button>${isOwner() ? `<button class="btn ghost icon" id="bell2" aria-label="Thông báo" style="position:relative">${I.bell}${S.d?.notif?.unread ? `<span class="badge" style="position:absolute;top:2px;right:2px;min-width:18px;height:18px;font-size:11px">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="rf2" aria-label="Làm mới">${I.refresh}</button><button class="btn ghost icon" id="lo2" aria-label="Đăng xuất" title="Đăng xuất">${I.out}</button></header>
       <nav class="tnav" aria-label="Mục">
-        <div class="tnav-tabs">${T.map(([k, l, ic]) => `<button class="tn ${S.tab === k ? "on" : ""}" data-tab="${k}" title="${l}">${I[ic]}<span>${l}</span>${tabBadge(k, blockedN)}</button>`).join("")}</div>
-        <div class="tnav-act">${isAdmin() ? `<button class="btn ghost icon" id="bell3" aria-label="Thông báo">${I.bell}${S.d?.notif?.unread ? `<span class="badge">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="themeBtn3" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button><button class="btn ghost icon" id="lo3" aria-label="Đăng xuất" title="Đăng xuất">${I.out}</button></div>
+        <div class="tnav-tabs">${T.map(([k, l, ic]) => `<button class="tn ${S.tab === k ? "on" : ""}" data-tab="${k}" title="${l}" aria-label="${l}">${I[ic]}<span>${l}</span>${tabBadge(k, blockedN)}</button>`).join("")}</div>
+        <div class="tnav-act">${isOwner() ? `<button class="btn ghost icon" id="bell3" aria-label="Thông báo">${I.bell}${S.d?.notif?.unread ? `<span class="badge">${S.d.notif.unread}</span>` : ""}</button>` : ""}<button class="btn ghost icon" id="themeBtn3" aria-label="Đổi giao diện">${getTheme() === "dark" ? I.sun : I.moon}</button><button class="btn ghost icon" id="lo3" aria-label="Đăng xuất" title="Đăng xuất">${I.out}</button></div>
       </nav>
       <main class="main"><div class="page" id="page"></div></main>
     </div>
-    <nav class="tabbar">${mob.map(([k, l, ic]) => `<button class="${S.tab === k || (k === "more" && moreOn) ? "on" : ""}" data-tab="${k}">${I[ic]}${l}${tabBadge(isAdmin() && k === "devices" ? "" : k, blockedN)}</button>`).join("")}</nav>
+    <nav class="tabbar" aria-label="Thanh điều hướng">${mob.map(([k, l, ic]) => `<button class="${S.tab === k || (k === "more" && moreOn) ? "on" : ""}" data-tab="${k}" aria-label="${l}">${I[ic]}<span>${l}</span>${tabBadge(isAdmin() && k === "devices" ? "" : k, blockedN)}</button>`).join("")}</nav>
   </div>`;
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   const askLogout = async () => { if (await confirmBox("Đăng xuất khỏi WiFi Nhà?", "Phiên hiện tại sẽ đóng lại. Lần sau mở lại bằng Face ID hoặc mã PIN.", "Đăng xuất", true)) lockNow(); };
@@ -259,7 +312,8 @@ function shell() {
   ["#themeBtn", "#themeBtn2", "#themeBtn3"].forEach((id) => { if ($(id)) $(id).onclick = () => toggleTheme(); });
   $("#lo3").onclick = askLogout;
   $("#rf2").onclick = () => refresh($("#rf2"));
-  window.onscroll = () => $("#mtop")?.classList.toggle("scrolled", scrollY > 4);
+  const scroller = $("#sa-scroll");
+  (scroller || window).onscroll = () => $("#mtop")?.classList.toggle("scrolled", (scroller ? scroller.scrollTop : scrollY) > 4);
 }
 function go(t) {
   if (t === "more") return moreSheet();
@@ -278,7 +332,8 @@ function go(t) {
   if (t === "cameras") loadCameras();
 }
 function moreSheet() {
-  sheet(`<div class="sheet-h"><div class="t"><h3>Thêm</h3></div></div><div class="list">${ADMIN_TABS.filter((t) => !MOBILE_ADMIN.includes(t[0])).map(([k, l, ic]) => `<button class="row" data-go="${k}"><span class="av soft">${I[ic]}</span><span class="nm">${l}</span>${I.chev}</button>`).join("")}</div>`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Thêm</h3></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div><div class="list">${ADMIN_TABS.filter((t) => !MOBILE_ADMIN.includes(t[0])).map(([k, l, ic]) => `<button class="row" data-go="${k}"><span class="av soft">${I[ic]}</span><span class="nm">${l}</span>${I.chev}</button>`).join("")}</div>`);
+  $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   $$("[data-go]").forEach((b) => (b.onclick = () => { closeSheet(); go(b.dataset.go); }));
 }
 async function refresh(btn) { await act(btn, async () => { await load("force"); if (S.tab === "cameras") await loadCameras(); }, "Đã cập nhật dữ liệu mới nhất").catch(() => {}); }
@@ -309,18 +364,19 @@ function render() {
     ? { home: () => (isPhone() ? vHomePhone() : vHome()), block: vBlock, devices: vDevices, cameras: vCameras, wifi: vWifiAll, data: vData, insight: vInsight, log: vLog, news: vNews, settings: vSettings }
     : { home: vParentHome, family: vFamily, devices: vParentDevices, cameras: vCameras, news: vNews, settings: vSettings };
   const fn = V[S.tab] || V.home;
-  const keepQ = document.activeElement?.id === "q" ? document.activeElement.selectionStart : null;
-  pg.classList.toggle("no-list-anim", !S._tabChanged);
+  const qEl = document.activeElement?.id === "q" ? document.activeElement : null;
+  const keepQ = qEl ? [qEl.selectionStart, qEl.selectionEnd] : null;
+  pg.toggleAttribute("data-no-list-anim", !S._tabChanged);
   pg.innerHTML = fn();
   S._tabChanged = false;
   if (typeof mountSessionBar === "function") mountSessionBar(pg);
   const rf = $("#rf"); if (rf) rf.onclick = () => refresh(rf);
   bind(pg);
-  if (keepQ != null) { const q = $("#q"); if (q) { q.focus(); q.setSelectionRange(keepQ, keepQ); } }
+  if (keepQ) { const q = $("#q"); if (q) { q.focus(); q.setSelectionRange(keepQ[0], keepQ[1]); } }
   // cập nhật badge chặn + chuông (không vẽ lại #page để tránh đứt luồng đang xem)
   syncBlockedBadge();
   const u = S.d.notif?.unread || 0;
-  if (isAdmin() && S._unread !== u) {
+  if (isOwner() && S._unread !== u) {
     S._unread = u;
     ["#bell", "#bell3"].forEach((id) => { const b1 = $(id); if (b1) { let bg = $(".badge", b1); if (u) { if (!bg) { bg = document.createElement("span"); bg.className = "badge"; b1.appendChild(bg); } bg.textContent = u; } else bg?.remove(); } });
     const b2 = $("#bell2"); if (b2) { let bg = $(".badge", b2); if (u) { if (!bg) { bg = document.createElement("span"); bg.className = "badge"; bg.style.cssText = "position:absolute;top:2px;right:2px;min-width:18px;height:18px;font-size:11px"; b2.appendChild(bg); } bg.textContent = u; } else bg?.remove(); }
@@ -373,9 +429,9 @@ function liveCard() {
     const chip = b ? (kk ? '<span class="chip bad">Đã đá khỏi mạng</span>' : '<span class="chip bad">Đang bóp</span>') : e ? '<span class="chip">Miễn bóp</span>' : '<span class="chip ok">Bình thường</span>';
     const t = b ? S.d.blocked.find((x) => x.mac === c.mac)?.temp : null;
     const meta = [c.kindVi, c.floor, c.off ? "không online" : c.wired ? "Có dây" : c.ssid, t ? `tự trả sau ${left(t.until)}` : ""].filter(Boolean).map(esc).join(" · ");
-    const kickBtn = !e && !kk ? `<button class="btn sm ghost" data-kick="${c.mac}" data-name="${esc(c.name)}" title="Đá khỏi mạng" style="color:#B3261E">${I.x}Đá</button>` : "";
-    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}">${I.unlock}<span class="lbl">Trả mạng</span></button>${kickBtn}` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}">${I.lock}Bóp</button>${kickBtn}`;
-    return `<div class="row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
+    const kickBtn = !e && !kk ? `<button class="btn sm ghost" data-kick="${c.mac}" data-name="${esc(c.name)}" aria-label="Đá ${esc(c.name)} khỏi mạng" title="Đá khỏi mạng" style="color:var(--bad)">${I.x}<span class="lbl">Đá</span></button>` : "";
+    const btn = b ? `<button class="btn sm green" data-unblock-dev="${c.mac}" aria-label="Trả mạng ${esc(c.name)}">${I.unlock}<span class="lbl">Trả mạng</span></button>${kickBtn}` : e ? "" : `<button class="btn sm red" data-pdev="${c.mac}" data-name="${esc(c.name)}" aria-label="Bóp mạng ${esc(c.name)}">${I.lock}<span class="lbl">Bóp</span></button>${kickBtn}`;
+    return `<div class="row live-row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
   };
   return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
     <div class="meta" style="margin:-4px 0 8px">Bóp = vẫn nối WiFi nhưng mạng còn 1 Kbps. Chặn game = bóp mọi máy (trừ TV). Đá = văng khỏi WiFi, chỉ dùng khi nói không nghe. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
@@ -434,7 +490,7 @@ function devSheet(mac) {
   const owner = c?.owner ?? b?.owner ?? k?.owner ?? null;
   const used = S.d.usage?.[mac] || 0;
   const tmp = tempOf("device:" + mac);
-  sheet(`<div class="sheet-h"><span class="av" style="background:${b ? "var(--bad)" : floorC(c?.floor || k?.floor)};width:48px;height:48px">${kindIc(kind)}</span><div class="t"><h3>${esc(name)}</h3><p>${c ? `<span class="chip ok"><span class="dot"></span>Online · ${esc(c.floor)}</span>` : `<span class="chip">Offline</span>`} ${b ? `<span class="chip bad">${tmp ? "Mở sau " + left(tmp.until) : "Đang chặn"}</span>` : ""}</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:${b ? "var(--bad)" : floorC(c?.floor || k?.floor)};width:48px;height:48px">${kindIc(kind)}</span><div class="t"><h3>${esc(name)}</h3><p>${c ? `<span class="chip ok"><span class="dot"></span>Online · ${esc(c.floor)}</span>` : `<span class="chip">Offline</span>`} ${b ? `<span class="chip bad">${tmp ? "Mở sau " + left(tmp.until) : "Đang chặn"}</span>` : ""}</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     ${canFamily() ? `<div class="field two"><div><label class="lbl">Tên thiết bị</label><input class="inp" id="dn" maxlength="40" value="${esc(c?.guess ? "" : name)}" placeholder="${esc(name)}"></div>
       <div><label class="lbl">Của ai</label><select class="inp" id="do"><option value="">— Chưa gán —</option>${S.d.people.map((p) => `<option value="${p.id}" ${owner === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div></div>
       <button class="btn sm" id="ds" style="margin:-4px 0 16px">Lưu tên & chủ sở hữu</button>` : ""}
@@ -447,12 +503,12 @@ function devSheet(mac) {
     ${c?.random && isAdmin() ? `<div class="alert">${I.alert}<div>Máy này dùng <b>MAC riêng tư</b> nên không đọc được hãng. Mẹo: tắt WiFi trên máy nghi ngờ → thiết bị biến mất khỏi danh sách là đúng máy. Trên iPhone tắt "Địa chỉ Wi-Fi riêng tư" cho mạng nhà để nhận diện ổn định.</div></div>` : ""}
     <div class="lbl">${b ? "Đang bị bóp mạng (1 Kbps)" : "Bóp mạng: vẫn thấy WiFi, mạng gần như đứng (VPN không lách được)"}</div>
     ${b ? `<button class="btn green lg block" id="dub">${I.unlock}Trả mạng lại ngay</button>` : blockOpts()}
-    ${!(S.d.exempt || []).includes(mac) && !(S.d.kicked || []).includes(mac) ? `<button class="btn sm ghost" id="dkick" style="margin-top:10px;color:#B3261E">${I.x}Đá khỏi mạng (khi nói không nghe)</button>` : ""}
+    ${!(S.d.exempt || []).includes(mac) && !(S.d.kicked || []).includes(mac) ? `<button class="btn sm ghost" id="dkick" style="margin-top:10px;color:var(--bad)">${I.x}Đá khỏi mạng (khi nói không nghe)</button>` : ""}
     ${canFamily() ? `<div class="lbl" style="margin-top:18px">Giới hạn thông minh</div><div class="opts"><button class="btn sm" id="dq">${I.clock}Giới hạn giờ/ngày</button><button class="btn sm" id="dw">${I.lock}Giờ nghỉ hằng ngày</button></div>` : ""}`);
   if ($("#dkick")) $("#dkick").onclick = () => kickSheet(mac, name || mac);
   $("[data-close]").onclick = closeSheet;
-  if ($("#ds")) $("#ds").onclick = () => act($("#ds"), async () => { await api("/device", { body: { mac, name: $("#dn").value.trim(), owner: $("#do").value || null } }); await load(); closeSheet(); }, "Đã lưu");
-  if ($("#dub")) $("#dub").onclick = () => act($("#dub"), async () => { await api("/unblock", { body: { target: { kind: "device", id: mac } } }); await load(); closeSheet(); }, `Đã mở chặn ${name}`);
+  if ($("#ds")) $("#ds").onclick = () => act($("#ds"), async () => { await api("/device", { body: { mac, name: $("#dn").value.trim(), owner: $("#do").value || null } }); await load("fresh"); closeSheet(); }, "Đã lưu");
+  if ($("#dub")) $("#dub").onclick = () => act($("#dub"), async () => { await api("/unblock", { body: { target: { kind: "device", id: mac } } }); await load("fresh"); closeSheet(); }, `Đã mở chặn ${name}`);
   bindBlockOpts({ kind: "device", id: mac }, name);
   if ($("#dq")) $("#dq").onclick = () => ruleSheet({ type: "quota", target: { kind: owner ? "person" : "device", id: owner || mac }, minutes: 120 });
   if ($("#dw")) $("#dw").onclick = () => ruleSheet({ type: "block", target: { kind: owner ? "person" : "device", id: owner || mac }, from: "22:00", to: "06:00" });
@@ -464,7 +520,7 @@ function bindBlockOpts(target, label, kick = false) {
     let m = b.dataset.bm;
     if (m === "mid") { const d = new Date(); const vnNow = new Date(Date.now() + 7 * 3600e3); m = Math.max(1, Math.round((24 * 60) - (vnNow.getUTCHours() * 60 + vnNow.getUTCMinutes()))); }
     m = Number(m);
-    await act(b, async () => { await api("/block", { body: { target, minutes: m, kick } }); await load(); closeSheet(); }, `${kick ? "Đã đá khỏi mạng" : "Đã bóp mạng"} ${label}${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
+    await act(b, async () => { await api("/block", { body: { target, minutes: m, kick } }); await load("fresh"); closeSheet(); }, `${kick ? "Đã đá khỏi mạng" : "Đã bóp mạng"} ${label}${m ? " · tự trả lại sau " + dur(m) : ""}`).catch(() => {});
   }));
 }
 
@@ -487,21 +543,21 @@ function personCard(p) {
     ${bl ? `<div class="alert bad" style="margin:0">${I.lock}<div><b>Đang khoá mạng</b>${t ? ` · tự mở sau ${left(t.until)}${t.reason ? ` (${esc(t.reason)})` : ""}` : ""}</div></div>` : ""}
     ${pd.all.length ? `<div class="meta">${[...pd.on, ...pd.off].slice(0, 4).map((x) => esc(x.name)).join(" · ")}${pd.all.length > 4 ? ` +${pd.all.length - 4}` : ""}</div>` : `<div class="meta" style="color:var(--warn)">Chưa gán thiết bị — vào Thiết bị để gán</div>`}
     ${bl ? `<button class="btn green lg block" data-punblock="${p.id}">${I.unlock}Mở mạng cho ${esc(p.name)}</button>`
-      : `<div class="qa" style="grid-template-columns:repeat(3,1fr)">${[[30, "30′"], [60, "1 giờ"], [0, "Khoá"]].map(([m, l]) => `<button class="btn red" data-pblock="${p.id}" data-m="${m}" ${pd.all.length ? "" : "disabled"}>${l}</button>`).join("")}</div>`}
+      : `<div class="qa" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[[30, "30′"], [60, "1 giờ"], [0, "Khoá"]].map(([m, l]) => `<button class="btn red" data-pblock="${p.id}" data-m="${m}" ${pd.all.length ? "" : "disabled"}>${l}</button>`).join("")}</div>`}
   </div>`;
 }
 function personSheet(p) {
   const pd = p ? personDevices(p.id) : null;
-  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${p ? "Sửa thành viên" : "Thêm thành viên"}</h3><p>Gán thiết bị trong trang Thiết bị (bấm vào thiết bị → Của ai).</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${p ? "Sửa thành viên" : "Thêm thành viên"}</h3><p>Gán thiết bị trong trang Thiết bị (bấm vào thiết bị → Của ai).</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     <div class="field"><label class="lbl">Tên</label><input class="inp" id="pn" maxlength="30" value="${esc(p?.name || "")}" placeholder="vd: Bé Na"></div>
     ${p ? `<div class="lbl">Thiết bị của ${esc(p.name)}</div><div class="list" style="margin-bottom:8px">${[...pd.on, ...pd.off].map((x) => `<button class="row" data-dev="${x.mac}"><span class="av soft">${kindIc(x.kind)}</span><div class="nm">${esc(x.name)}</div>${I.chev}</button>`).join("") || '<div class="meta">Chưa có</div>'}</div>
       <div class="opts"><button class="btn sm" id="pq">${I.clock}Giới hạn giờ/ngày</button><button class="btn sm" id="pw">${I.lock}Giờ nghỉ</button></div>` : ""}
     <div class="foot">${p ? `<button class="btn red" id="pdel">${I.trash}Xoá</button>` : ""}<button class="btn pri" id="psave">Lưu</button></div>`);
   $("[data-close]").onclick = closeSheet;
   $$("[data-dev]", $("#sheet")).forEach((b) => (b.onclick = () => devSheet(b.dataset.dev)));
-  $("#psave").onclick = () => act($("#psave"), async () => { await api("/people", { body: { id: p?.id, name: $("#pn").value } }); await load(); closeSheet(); }, "Đã lưu");
+  $("#psave").onclick = () => act($("#psave"), async () => { await api("/people", { body: { id: p?.id, name: $("#pn").value } }); await load("fresh"); closeSheet(); }, "Đã lưu");
   if (p) {
-    $("#pdel").onclick = async () => { if (await confirmBox(`Xoá ${esc(p.name)}?`, "Thiết bị sẽ bỏ gán và các lịch theo người này cũng bị xoá.", "Xoá", true)) act(null, async () => { await api("/people/" + p.id, { method: "DELETE" }); await load(); }, "Đã xoá"); };
+    $("#pdel").onclick = async () => { if (await confirmBox(`Xoá ${esc(p.name)}?`, "Thiết bị sẽ bỏ gán và các lịch theo người này cũng bị xoá.", "Xoá", true)) act($("#pdel"), async () => { await api("/people/" + p.id, { method: "DELETE" }); await load("fresh"); closeSheet(); }, "Đã xoá").catch(() => {}); };
     $("#pq").onclick = () => ruleSheet({ type: "quota", target: { kind: "person", id: p.id }, minutes: 120 });
     $("#pw").onclick = () => ruleSheet({ type: "block", target: { kind: "person", id: p.id }, from: "22:00", to: "06:00" });
   }
@@ -512,7 +568,7 @@ function personSheet(p) {
 // Modem VNPT (không nằm trong Ruijie Cloud) — chỉ Quản trị thấy; chưa điều khiển từ xa được
 const VNPT_WIFI = ["Gia Dinh Xuan Tung_VNPT", "Gia Dinh Xuan Tung_VNPT_5G"];
 function vModem() {
-  if (!isAdmin()) return "";
+  if (!isOwner()) return "";
   return `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Modem VNPT</h2></div>${VNPT_WIFI.map((n) => `<div class="row" style="cursor:default"><span class="av round" style="background:var(--pri);color:var(--pri-ink)">${I.wifi || ""}</span><div><div class="nm">${esc(n)}</div><div class="meta">Do modem nhà mạng phát — chưa bật/tắt từ xa được</div></div><span></span></div>`).join("")}<a class="btn block" href="http://192.168.1.1" target="_blank" rel="noopener" style="margin-top:12px">Mở trang modem (chỉ khi đang ở mạng nhà)</a></div>`;
 }
 function vWifiAll() { return header("WiFi & Hẹn giờ", `<button class="btn pri" id="wadd">${I.plus}<span>Tạo WiFi</span></button>`) + `<div class="dash" style="margin-bottom:16px">${dashPair(wifiHomeCard(), vModem()).replaceAll('class="d-6"', 'class="d-full"')}</div>` + `<div class="card-h" style="margin:4px 0 10px"><h2>Cấu hình từng router</h2></div>` + vWifi() + vRules(); }
@@ -522,10 +578,11 @@ function vWifi() {
   <div class="grid g3">${S.d.routers.map((r) => `<div class="card"><div class="card-h"><span class="floor-ic" style="background:${floorC(r.floor)};width:36px;height:36px;border-radius:11px">${I.router}</span><div><h2>${esc(r.floor)}</h2><small>${esc(r.name)}</small></div></div>
     <div class="list">${r.ssids.map((s) => `<div class="row" style="cursor:default;grid-template-columns:minmax(0,1fr) auto auto"><div style="min-width:0"><div class="nm">${esc(s.name)}</div><div class="meta">${s.bands.join(" · ")}${s.hidden ? " · <b>ẩn</b>" : ""}${s.iot ? " · IoT" : ""}${s.private ? ` · <span class="chip pri" style="height:20px">Riêng của bạn</span>` : ""} · ${r.clients.filter((c) => c.ssid === s.name).length} máy</div></div>
       <div style="display:flex"><button class="btn ghost sm icon" data-wedit="${s.id}" data-gid="${r.gid}" aria-label="Cài đặt">${I.gear}</button><button class="btn ghost sm icon" data-wdel="${s.id}" data-gid="${r.gid}" data-name="${esc(s.name)}" aria-label="Xoá">${I.trash}</button></div>
-      <button class="sw ${onAir(s) ? "on" : ""}${offBySched(s) ? " sched" : ""}" role="switch" aria-checked="${onAir(s)}" data-sched="${offBySched(s) ? 1 : 0}" data-wt="${s.id}" data-gid="${r.gid}" data-name="${esc(s.name)}" data-iot="${s.iot ? 1 : 0}"></button>${s.schedule ? `<div style="grid-column:1/-1;margin-top:-4px">${schLine(s)}</div>` : ""}</div>`).join("") || '<div class="empty">Không đọc được WiFi</div>'}</div></div>`).join("")}</div>`;
+      <button class="sw ${onAir(s) ? "on" : ""}${offBySched(s) ? " sched" : ""}" role="switch" aria-checked="${onAir(s)}" aria-label="Bật/tắt ${esc(s.name)}" data-sched="${offBySched(s) ? 1 : 0}" data-wt="${s.id}" data-gid="${r.gid}" data-name="${esc(s.name)}" data-iot="${s.iot ? 1 : 0}"></button>${s.schedule ? `<div style="grid-column:1/-1;margin-top:-4px">${schLine(s)}</div>` : ""}</div>`).join("") || '<div class="empty">Không đọc được WiFi</div>'}</div>
+    ${isOwner() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" data-eweb="${r.gid}" data-label="${esc(r.floor)}" style="flex:1" ${r.online ? "" : "disabled"}>${I.globe}eWeb</button><button class="btn sm red" data-reboot="${r.gid}" data-label="${esc(r.floor)}" style="flex:1">${I.power}Khởi động lại</button></div>` : ""}</div>`).join("")}</div>`;
 }
 function wifiCreateSheet() {
-  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Tạo WiFi mới</h3><p>Router áp dụng trong khoảng 30–60 giây.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Tạo WiFi mới</h3><p>Router áp dụng trong khoảng 30–60 giây.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     <div class="field"><label class="lbl">Tên WiFi</label><input class="inp" id="wn" maxlength="32" placeholder="vd: Nha Khach"></div>
     <div class="field"><label class="lbl">Mật khẩu (8–63 ký tự)</label><input class="inp" id="wp" maxlength="63" autocomplete="new-password"></div>
     <div class="field"><label class="lbl">Băng tần</label><div class="opts" id="wb"><button class="opt on" data-b="2.4G">2.4G</button><button class="opt on" data-b="5G">5G</button></div><div class="hint">Thiết bị IoT (camera, quạt…) thường chỉ chạy 2.4G.</div></div>
@@ -537,7 +594,7 @@ function wifiCreateSheet() {
   $$("#wb .opt").forEach((b) => (b.onclick = () => b.classList.toggle("on")));
   $("#wc").onclick = () => act($("#wc"), async () => {
     await api("/wifi/create", { timeout: 60000, body: { name: $("#wn").value.trim(), password: $("#wp").value, bands: $$("#wb .opt.on").map((b) => b.dataset.b), gids: $$("[data-wg]:checked").map((c) => Number(c.dataset.wg)), hidden: $("#wh").checked, isolation: $("#wi").checked } });
-    closeSheet(); await load();
+    closeSheet(); await load("fresh");
   }, "Đã tạo WiFi").catch(() => {});
 }
 
@@ -562,8 +619,8 @@ function schState(sch, ms = Date.now()) {
   const air = inWin(dow, hm);
   for (let i = 0; i < 8; i++) {
     const d = (dow + i) % 7; const ws = schWin(sch, DKEY[d]);
-    const pts = ws.flatMap(([a, b]) => [[a, true], [b, false]]).filter(([t]) => t !== "23:59").sort((x, y) => (x[0] < y[0] ? -1 : 1));
-    for (const [t, on] of pts) if ((i > 0 || t > hm) && on !== air) return { air, next: { hm: t, on, day: i } };
+    const times = [...new Set(ws.flat())].filter((t) => t !== "23:59").sort();
+    for (const t of times) { const on = inWin(d, t); if ((i > 0 || t > hm) && on !== air) return { air, next: { hm: t, on, day: i } }; }
   }
   return { air, next: null };
 }
@@ -602,7 +659,7 @@ function wifiEditSheet(gid, id) {
   if (!w) return toast("Không tìm thấy WiFi", 1);
   const sw = (k, on, label, hint) => `<label class="chk"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}><div><div>${label}</div>${hint ? `<div class="meta">${hint}</div>` : ""}</div></label>`;
   const sch = w.schedule?.days;
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="floor-ic" style="background:${floorC(r.floor)};width:44px;height:44px">${I.wifi}</span><div class="t"><h3>${esc(w.name)}</h3><p>${esc(r.floor)} · ${w.enable ? "đang bật" : "đang tắt"}${w.hidden ? " · ẩn" : ""}</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="floor-ic" style="background:${floorC(r.floor)};width:44px;height:44px">${I.wifi}</span><div class="t"><h3>${esc(w.name)}</h3><p>${esc(r.floor)} · ${w.enable ? "đang bật" : "đang tắt"}${w.hidden ? " · ẩn" : ""}</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     <div class="field"><label class="lbl">Tên WiFi</label><input class="inp" id="en" maxlength="32" value="${esc(w.name)}"></div>
     <div class="field"><label class="lbl">Mật khẩu mới</label><div style="display:flex;gap:8px"><input class="inp" id="ep" maxlength="63" autocomplete="new-password" placeholder="Để trống = giữ mật khẩu cũ"><button class="btn" id="eshow" type="button">${I.eye}<span class="hide-m">Xem hiện tại</span></button></div><div class="hint" id="ecur"></div></div>
     <div class="field"><label class="lbl">Băng tần</label><div class="opts" id="eb">${["2.4G", "5G"].map((b) => `<button class="opt ${w.bands.includes(b) ? "on" : ""}" data-b="${b}">${b}</button>`).join("")}</div></div>
@@ -632,7 +689,7 @@ function wifiEditSheet(gid, id) {
     if (Object.keys(body).length === 3) return toast("Chưa thay đổi gì");
     const risky = body.name || body.password || body.bands || body.hidden !== undefined;
     if (risky && !(await confirmBox("Lưu thay đổi WiFi?", `${body.name || body.password ? "Mọi thiết bị đang dùng mạng này sẽ phải <b>kết nối lại</b>" + (body.password ? " bằng mật khẩu mới" : "") + ". " : ""}${w.iot ? "<b>Đây là WiFi IoT</b> — camera, hub cũng phải cài lại nếu đổi tên/mật khẩu." : ""} Router áp dụng sau ~30–60 giây.`, "Lưu", true))) return wifiEditSheet(gid, id);
-    try { await api("/wifi/update", { body, timeout: 60000 }); toast("Đã lưu — router áp dụng sau ~30–60 giây"); closeSheet(); await load(); }
+    try { await api("/wifi/update", { body, timeout: 60000 }); toast("Đã lưu — router áp dụng sau ~30–60 giây"); closeSheet(); await load("fresh"); }
     catch (e) { toast(e.message, 1); }
   };
 }
@@ -650,7 +707,7 @@ function vRules() {
   const R = S.d.rules;
   return `<div class="card-h" style="margin:20px 0 10px"><h2>Hẹn giờ nâng cao</h2><div class="grow"></div><button class="btn pri sm" id="radd">${I.plus}<span>Thêm lịch</span></button></div>` + `<div class="alert" style="background:var(--pri-soft);color:var(--text2)">${I.clock}<div>Lịch chạy trên máy chủ mỗi phút theo giờ Việt Nam — vẫn chạy khi điện thoại, MacBook tắt.</div></div>
   ${routerSchedCard()}${R.length ? `<div class="grid g2 fade-list">${R.map((r) => { const [l, ic, c] = RT[r.type]; return `<div class="card" style="opacity:${r.enabled ? 1 : .55};display:flex;gap:14px;align-items:flex-start"><span class="floor-ic" style="background:${c}">${I[ic]}</span><div style="flex:1;min-width:0"><div style="font-size:22px;font-weight:800;letter-spacing:-.02em" class="num">${esc(ruleTime(r))}</div><div class="meta" style="margin:2px 0 8px">${esc(r.name)} · ${esc(ruleDesc(r))}</div><div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span class="${r.days.includes(d) ? "on" : ""}">${DAYS[d]}</span>`).join("")}</div></div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" data-rt="${r.id}"></button><div style="display:flex"><button class="btn ghost sm icon" data-re="${r.id}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-rd="${r.id}" aria-label="Xoá">${I.trash}</button></div></div></div>`; }).join("")}</div>`
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" aria-label="Bật/tắt ${esc(r.name)}" data-rt="${r.id}"></button><div style="display:flex"><button class="btn ghost sm icon" data-re="${r.id}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-rd="${r.id}" aria-label="Xoá">${I.trash}</button></div></div></div>`; }).join("")}</div>`
     : `<div class="empty"><b>Chưa có lịch nào</b>Ví dụ: tắt WiFi phòng các em 23:00 → 6:00, khoá mạng giờ học, giới hạn 2 giờ chơi mỗi ngày, khởi động lại router 4:00 sáng.</div>`}`;
 }
 function ruleSheet(init) {
@@ -660,8 +717,8 @@ function ruleSheet(init) {
   const draw = () => {
     const tsel = (g, id) => f.targets.some((t) => t.gid === g && t.ssidIds.includes(id));
     const tv = f.target ? `${f.target.kind}:${f.target.id}` : "";
-    sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${f.id ? "Sửa lịch" : "Thêm lịch"}</h3><p>Giờ Việt Nam. Giờ kết thúc nhỏ hơn giờ bắt đầu = kéo qua sáng hôm sau.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
-      <div class="field"><div class="opts" id="ty">${Object.entries(RT).filter(([k]) => isAdmin() || k === "block" || k === "quota").map(([k, [l]]) => `<button class="opt ${f.type === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div></div>
+    sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${f.id ? "Sửa lịch" : "Thêm lịch"}</h3><p>Giờ Việt Nam. Giờ kết thúc nhỏ hơn giờ bắt đầu = kéo qua sáng hôm sau.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
+      <div class="field"><div class="opts" id="ty">${Object.entries(RT).filter(([k]) => isOwner() || k === "block" || k === "quota").map(([k, [l]]) => `<button class="opt ${f.type === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div></div>
       ${f.type === "block" || f.type === "quota" ? `<div class="field"><label class="lbl">Áp dụng cho</label><select class="inp" id="tg"><option value="">— Chọn người hoặc thiết bị —</option>${S.d.people.length ? `<optgroup label="Người">${S.d.people.map((p) => `<option value="person:${p.id}" ${tv === "person:" + p.id ? "selected" : ""}>${esc(p.name)} (tất cả thiết bị)</option>`).join("")}</optgroup>` : ""}<optgroup label="Thiết bị">${[...known].sort((a, b) => a[1].localeCompare(b[1], "vi")).map(([m, n]) => `<option value="device:${m}" ${tv === "device:" + m ? "selected" : ""}>${esc(n)}</option>`).join("")}</optgroup></select></div>` : ""}
       ${f.type === "block" ? `<div class="field two"><div><label class="lbl">Khoá lúc</label><input class="inp" type="time" id="t1" value="${f.from}"></div><div><label class="lbl">Mở lúc</label><input class="inp" type="time" id="t2" value="${f.to}"></div></div>` : ""}
       ${f.type === "quota" ? `<div class="field"><label class="lbl">Tối đa mỗi ngày</label><div class="opts" id="qm">${[30, 60, 90, 120, 180, 240].map((m) => `<button class="opt ${f.minutes === m ? "on" : ""}" data-m="${m}">${dur(m)}</button>`).join("")}</div><div class="hint">Tính theo thời gian thiết bị kết nối WiFi. Hết giờ sẽ tự khoá đến 0h, sáng mai tự mở.</div></div>` : ""}
@@ -681,7 +738,7 @@ function ruleSheet(init) {
     $("#ty").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; sync(); f.type = b.dataset.t; draw(); };
     $("#dy").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; const d = Number(b.dataset.d); f.days = f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d]; b.classList.toggle("on"); };
     if ($("#qm")) $("#qm").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; f.minutes = Number(b.dataset.m); $$("#qm .opt").forEach((x) => x.classList.toggle("on", x === b)); };
-    $("#rs").onclick = () => { sync(); if (!f.days.length) return toast("Chọn ít nhất 1 ngày", 1); act($("#rs"), async () => { await api("/rules", { body: f }); await load(); closeSheet(); }, "Đã lưu lịch").catch(() => {}); };
+    $("#rs").onclick = () => { sync(); if (!f.days.length) return toast("Chọn ít nhất 1 ngày", 1); act($("#rs"), async () => { await api("/rules", { body: f }); await load("fresh"); closeSheet(); }, "Đã lưu lịch").catch(() => {}); };
   };
   draw();
 }
@@ -716,14 +773,26 @@ function setCols(html) {
   const col = (k) => `<div class="set-col">${cards.filter((_, i) => i % 2 === k).map((c) => c.outerHTML).join("")}</div>`;
   return `<div class="set-grid">${col(0)}${col(1)}</div>`;
 }
-async function loadAccounts() {
-  try { const { users } = await api("/accounts"); const el = $("#acc"); if (!el) return;
-    el.innerHTML = users.filter((u) => isOwner() || u.role !== "admin").map((u, i) => `<div class="row" style="cursor:default"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span><div><div class="nm">${esc(u.name)}</div><div class="meta">${u.role === "admin" ? "Quản trị" : "Phụ huynh"}</div></div><button class="btn sm" data-pin="${u.id}" data-n="${esc(u.name)}">Đổi PIN</button></div>`).join("");
-    $$("[data-pin]").forEach((b) => (b.onclick = () => pinSheet(b.dataset.pin, b.dataset.n)));
-  } catch (e) { toast(e.message, 1); }
+function accountsHtml(users) {
+  return users.filter((u) => isOwner() || u.role !== "admin").map((u, i) => `<div class="row" style="cursor:default"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span><div><div class="nm">${esc(u.name)}</div><div class="meta">${u.role === "admin" ? "Quản trị" : "Phụ huynh"}</div></div><button class="btn sm" data-pin="${u.id}" data-n="${esc(u.name)}">Đổi PIN</button></div>`).join("");
+}
+function renderAccounts(el, users) {
+  el.innerHTML = accountsHtml(users);
+  $$("[data-pin]", el).forEach((b) => (b.onclick = () => pinSheet(b.dataset.pin, b.dataset.n)));
+}
+async function loadAccounts(force = false) {
+  const el = $("#acc"); if (!el) return;
+  if (S.accounts) renderAccounts(el, S.accounts);
+  if (!force && S.accounts && Date.now() - (S._accAt || 0) < 30000) return;
+  try {
+    const { users } = await api("/accounts");
+    S.accounts = users; S._accAt = Date.now();
+    const cur = $("#acc");
+    if (cur) renderAccounts(cur, users);
+  } catch (e) { if (!S.accounts) toast(e.message, 1); }
 }
 function pinSheet(uid, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Đổi PIN · ${esc(name)}</h3><p>4 chữ số.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div><div class="field"><input class="inp" id="np" inputmode="numeric" maxlength="4" pattern="\\d*" placeholder="PIN mới" style="font-size:22px;letter-spacing:.4em;text-align:center"></div><div class="foot"><button class="btn" data-close>Huỷ</button><button class="btn pri" id="sp">Lưu PIN</button></div>`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Đổi PIN · ${esc(name)}</h3><p>4 chữ số.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div><div class="field"><input class="inp" id="np" inputmode="numeric" maxlength="4" pattern="\\d*" placeholder="PIN mới" style="font-size:22px;letter-spacing:.4em;text-align:center"></div><div class="foot"><button class="btn" data-close>Huỷ</button><button class="btn pri" id="sp">Lưu PIN</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   $("#sp").onclick = () => { const v = $("#np").value; if (!/^\d{4}$/.test(v)) return toast("PIN gồm đúng 4 chữ số", 1); act($("#sp"), async () => { await api("/pin", { body: { uid, pin: v } }); closeSheet(); }, "Đã đổi PIN").catch(() => {}); };
 }
@@ -731,11 +800,11 @@ function pinSheet(uid, name) {
 /* ---------- Thông báo (admin): mọi thao tác của Ba Mẹ ---------- */
 function notifSheet() {
   const n = S.d?.notif || { items: [], seen: 0 };
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--pri)">${I.bell}</span><div class="t"><h3>Thông báo</h3><p>Ba Mẹ đăng nhập, khoá/mở mạng, bật/tắt WiFi${CAMERA_ON ? ", xem Camera" : ""}</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--pri)">${I.bell}</span><div class="t"><h3>Thông báo</h3><p>Ba Mẹ đăng nhập, khoá/mở mạng, bật/tắt WiFi${CAMERA_ON ? ", xem Camera" : ""}</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     ${n.items.length ? `<div class="list">${n.items.map((l) => `<div class="row" style="cursor:default"><span class="av round" style="background:${l.by === "Ba" ? "#f97316" : l.by === "Mẹ" ? "#10b981" : "#94a3b8"}">${esc(ini(l.by))}</span><div style="min-width:0"><div style="font-weight:${l.t > n.seen ? 700 : 500}">${esc(l.text)}</div><div class="meta">${esc(l.by)} · ${timeVN(l.t)} · ${ago(l.t)}</div></div>${l.t > n.seen ? '<span class="dot" style="color:var(--pri)"></span>' : "<span></span>"}</div>`).join("")}</div>`
       : `<div class="empty"><b>Chưa có thông báo</b>Khi Ba hoặc Mẹ đăng nhập hay thao tác, anh sẽ thấy ở đây.</div>`}`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
-  if (n.unread) api("/notifs/seen", { method: "POST" }).then(() => { if (S.d?.notif) { S.d.notif.unread = 0; S.d.notif.seen = Date.now(); } render(); }).catch(() => {});
+  if (isOwner() && n.unread) api("/notifs/seen", { method: "POST" }).then(() => { if (S.d?.notif) { S.d.notif.unread = 0; S.d.notif.seen = Date.now(); } render(); }).catch(() => {});
 }
 
 /* ---------- eWeb (admin): trang quản trị gốc của router ---------- */
@@ -744,7 +813,7 @@ async function ewebSheet(gid, label) {
   try { open = (await api("/eweb/status")).open || {}; } catch {}
   const until = open[gid];
   let hours = 1;
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--f3)">${I.globe}</span><div class="t"><h3>eWeb · ${esc(label)}</h3><p>Trang quản trị gốc bên trong router: WAN/PPPoE, DHCP, mở port, DNS, QoS, firmware… Ruijie tự đăng nhập, không cần mật khẩu router.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--f3)">${I.globe}</span><div class="t"><h3>eWeb · ${esc(label)}</h3><p>Trang quản trị gốc bên trong router: WAN/PPPoE, DHCP, mở port, DNS, QoS, firmware… Ruijie tự đăng nhập, không cần mật khẩu router.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     ${until ? `<div class="alert" style="background:var(--ok-soft);color:var(--ok)">${I.globe}<div>Đang mở · tự đóng lúc <b>${timeVN(until)}</b></div></div>` : ""}
     <div class="field"><label class="lbl">Mở trong</label><div class="opts" id="eh">${[1, 3, 8, 24].map((h) => `<button class="opt ${h === hours ? "on" : ""}" data-h="${h}">${h} giờ</button>`).join("")}</div><div class="hint">Hết giờ đường hầm tự đóng. Ai có link trong thời gian này đều vào được router — đừng gửi link cho người khác.</div></div>
     <div class="foot">${until ? `<button class="btn red" id="ewc">Đóng eWeb</button>` : `<button class="btn" data-close>Huỷ</button>`}<button class="btn pri" id="ewo">${I.globe}Mở eWeb</button></div>`);
@@ -814,7 +883,7 @@ function netRuleSheet(init) {
   const f = Object.assign({ name: "", days: [0, 1, 2, 3, 4, 5, 6], offAt: "21:00", onAt: "06:30", enabled: true, mode: "off" }, JSON.parse(JSON.stringify(init || {})));
   const PRE = [["Giờ ngủ", "21:00", "06:30", [0, 1, 2, 3, 4, 5, 6]], ["Giờ học tối", "19:00", "21:00", [1, 2, 3, 4, 5]], ["Nghỉ trưa", "12:00", "13:30", [0, 1, 2, 3, 4, 5, 6]]];
   const draw = () => {
-    sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${f.id ? "Sửa giờ nghỉ cả nhà" : "Thêm giờ nghỉ cả nhà"}</h3><p>Đến giờ tắt, mọi WiFi gia đình tự tắt; đến giờ mở tự bật lại.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+    sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${f.id ? "Sửa giờ nghỉ cả nhà" : "Thêm giờ nghỉ cả nhà"}</h3><p>Đến giờ tắt, mọi WiFi gia đình tự tắt; đến giờ mở tự bật lại.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
       ${f.id ? "" : `<div class="field"><label class="lbl">Chọn nhanh</label><div class="opts" id="pre">${PRE.map(([n, a, b], i) => `<button class="opt" data-p="${i}">${n} ${a}–${b}</button>`).join("")}</div></div>`}
       <div class="field two"><div><label class="lbl">Tắt mạng lúc</label><input class="inp" type="time" id="t1" value="${f.offAt}"></div><div><label class="lbl">Mở lại lúc</label><input class="inp" type="time" id="t2" value="${f.onAt}"></div></div>
       <div class="hint" style="margin:-6px 0 12px">Giờ mở nhỏ hơn giờ tắt = mở vào sáng hôm sau.</div>
@@ -837,12 +906,12 @@ function bindNet(root) {
     const on = S.d.net.on;
     if (on && !(await confirmBox("Tắt mạng gia đình?", "Mọi điện thoại, máy tính trong nhà sẽ mất WiFi tới khi bật lại. Camera và thiết bị nhà thông minh vẫn chạy.<br><br>Điện thoại Ba Mẹ cũng mất WiFi — app này vẫn dùng được bằng 4G.", "Tắt mạng", true))) return;
     pw.classList.add("busy");
-    try { const r = await api("/net/toggle", { body: { on: !on }, timeout: 30000 }); S.d.net = r.net; load(); toast(`${on ? "Đã tắt" : "Đã bật"} mạng gia đình · router áp dụng sau ~30 giây`); render(); }
+    try { const r = await api("/net/toggle", { body: { on: !on }, timeout: 30000 }); S.d.net = r.net; load("fresh"); toast(`${on ? "Đã tắt" : "Đã bật"} mạng gia đình · router áp dụng sau ~30 giây`); render(); }
     catch (e) { toast(e.message, 1); pw.classList.remove("busy"); }
   };
   $$("[data-grant]", root).forEach((b) => (b.onclick = () => { const m = Number(b.dataset.grant);
-    act(b, async () => { const r = await api("/net/grant", { body: { minutes: m }, timeout: 30000 }); S.d.net = r.net; render(); load(); }, `Đã cho dùng thêm ${m >= 60 ? m / 60 + " giờ" : m + " phút"}`).catch(() => {}); }));
-  const ge = $("#gend", root); if (ge) ge.onclick = async () => { if (!(await confirmBox("Kết thúc giờ dùng thêm?", "Mạng sẽ quay về đúng chế độ ngay (đang trong giờ tắt thì tắt luôn).", "Kết thúc", true))) return; act(ge, async () => { const r = await api("/net/grant/end", { method: "POST", timeout: 30000 }); S.d.net = r.net; render(); load(); }, "Đã kết thúc giờ dùng thêm").catch(() => {}); };
+    act(b, async () => { const r = await api("/net/grant", { body: { minutes: m }, timeout: 30000 }); S.d.net = r.net; render(); load("fresh"); }, `Đã cho dùng thêm ${m >= 60 ? m / 60 + " giờ" : m + " phút"}`).catch(() => {}); }));
+  const ge = $("#gend", root); if (ge) ge.onclick = async () => { if (!(await confirmBox("Kết thúc giờ dùng thêm?", "Mạng sẽ quay về đúng chế độ ngay (đang trong giờ tắt thì tắt luôn).", "Kết thúc", true))) return; act(ge, async () => { const r = await api("/net/grant/end", { method: "POST", timeout: 30000 }); S.d.net = r.net; render(); load("fresh"); }, "Đã kết thúc giờ dùng thêm").catch(() => {}); };
   const ad = $("#nradd", root); if (ad) ad.onclick = () => netRuleSheet();
   $$("[data-nre]", root).forEach((b) => (b.onclick = () => netRuleSheet(S.d.net.rules.find((x) => x.id === b.dataset.nre))));
   $$("[data-nrt]", root).forEach((b) => (b.onclick = async () => { const r = S.d.net.rules.find((x) => x.id === b.dataset.nrt); b.classList.add("busy"); try { const x = await api("/net/rules", { body: { ...r, enabled: !r.enabled } }); S.d.net = x.net; render(); } catch (e) { toast(e.message, 1); b.classList.remove("busy"); } }));
@@ -855,8 +924,8 @@ function kickSheet(mac, name) {
   // Đá theo giờ tuỳ chọn: bắt đầu 10 phút, mỗi lần bấm +/- 5 phút, nút nhanh +1 giờ, tối đa 24 giờ
   let m = 10;
   const txt = () => (m >= 60 ? `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ""}` : `${m} phút`);
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#B3261E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
-    <button class="btn red lg block" id="kNow" style="background:#B3261E;color:#fff">${I.x}Đá ngay (đến khi mở)</button>
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:#C81E1E">${I.x}</span><div class="t"><h3>Đá khỏi mạng</h3><p><b>${esc(name)}</b> bị đá khỏi mọi WiFi trong nhà, không kết nối lại được. Chỉ dùng khi nói không nghe.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
+    <button class="btn red lg block" id="kNow" style="background:#C81E1E;color:#fff">${I.x}Đá ngay (đến khi mở)</button>
     <div class="lbl" style="margin-top:18px">⏱ Đá theo giờ (hết giờ tự trả mạng)</div>
     <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
       <button class="btn lg" id="kMinus" style="min-width:56px" aria-label="Bớt 5 phút">−5′</button>
@@ -866,7 +935,7 @@ function kickSheet(mac, name) {
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm" id="kH1" style="flex:1">+1 giờ</button><button class="btn sm" id="kReset" style="flex:1">Về 10 phút</button></div>
     <button class="btn red lg block" id="kGo" style="margin-top:12px"></button>`);
   const draw = () => { $("#kVal").textContent = txt(); $("#kGo").textContent = `Đá ${txt()}`; $("#kMinus").disabled = m <= 10; };
-  const go = (min, btn) => act(btn, async () => { await api("/block", { body: { target: { kind: "device", id: mac }, minutes: min, kick: true } }); await load(); closeSheet(); }, min ? `Đã đá ${name} · tự trả mạng sau ${txt()}` : `Đã đá ${name} đến khi mở`).catch(() => {});
+  const go = (min, btn) => act(btn, async () => { await api("/block", { body: { target: { kind: "device", id: mac }, minutes: min, kick: true } }); await load("fresh"); closeSheet(); }, min ? `Đã đá ${name} · tự trả mạng sau ${txt()}` : `Đã đá ${name} đến khi mở`).catch(() => {});
   $("#kMinus").onclick = () => { m = Math.max(10, m - 5); draw(); };
   $("#kPlus").onclick = () => { m = Math.min(1440, m + 5); draw(); };
   $("#kH1").onclick = () => { m = Math.min(1440, m + 60); draw(); };
@@ -877,20 +946,41 @@ function kickSheet(mac, name) {
   draw();
 }
 function parentBlockSheet(mac, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps — không chơi game, không xem video được.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av" style="background:var(--bad)">${I.lock}</span><div class="t"><h3>Bóp mạng</h3><p><b>${esc(name)}</b> vẫn nối WiFi nhưng mạng chỉ còn 1 Kbps — không chơi game, không xem video được.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>${blockOpts()}<div class="foot"><button class="btn" data-close>Huỷ</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   bindBlockOpts({ kind: "device", id: mac }, name);
 }
 /* ---------- Sheet chung ---------- */
-let lastFocus = null;
-function sheet(html) { lastFocus = document.activeElement; $("#sheet").innerHTML = html; $("#sheet").scrollTop = 0; const s = $("#scrim"); s.classList.add("show"); s.setAttribute("aria-hidden", "false"); }
-function closeSheet() { const s = $("#scrim"); s.classList.remove("show"); s.setAttribute("aria-hidden", "true"); lastFocus?.focus?.(); }
+let lastFocus = null, _confirmRes = null;
+function settleConfirm(v) { if (_confirmRes) { const r = _confirmRes; _confirmRes = null; r(!!v); } }
+function sheet(html) {
+  settleConfirm(false);
+  const ae = document.activeElement;
+  if (ae && !$("#scrim").contains(ae)) lastFocus = ae;
+  const root = $("#root"), sh = $("#sheet"), sc = $("#scrim");
+  if (root) root.inert = true;
+  sc.inert = false;
+  sh.innerHTML = html; sh.scrollTop = 0;
+  sc.classList.add("show"); sc.setAttribute("aria-hidden", "false");
+  (sh.querySelector("[data-close], input, select, button") || sh).focus?.();
+}
+function closeSheet() {
+  settleConfirm(false);
+  const sc = $("#scrim"), root = $("#root");
+  if (sc.contains(document.activeElement)) document.activeElement.blur();
+  sc.classList.remove("show"); sc.setAttribute("aria-hidden", "true"); sc.inert = true;
+  if (root) root.inert = false;
+  const f = lastFocus; lastFocus = null;
+  if (f && f.isConnected && !sc.contains(f)) f.focus?.();
+}
 $("#scrim").addEventListener("click", (e) => { if (e.target.id === "scrim") closeSheet(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#scrim").classList.contains("show")) closeSheet(); });
 function confirmBox(title, msg, ok, danger) {
   return new Promise((res) => {
     sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${title}</h3><p>${msg}</p></div></div><div class="foot"><button class="btn" id="cn">Huỷ</button><button class="btn ${danger ? "red" : "pri"}" id="cy">${ok}</button></div>`);
-    $("#cn").onclick = () => { closeSheet(); res(false); }; $("#cy").onclick = () => { closeSheet(); res(true); };
+    _confirmRes = res;
+    $("#cn").onclick = () => { _confirmRes = null; closeSheet(); res(false); };
+    $("#cy").onclick = () => { _confirmRes = null; closeSheet(); res(true); };
   });
 }
 
@@ -1258,7 +1348,7 @@ function bind(root) {
   bindCameras(root);
   $$("[data-go]", root).forEach((b) => (b.onclick = () => go(b.dataset.go)));
   $$("[data-dev]", root).forEach((b) => (b.onclick = (e) => { if (e.target.closest("[data-unblock-dev],[data-pdev],[data-kick]")) return; devSheet(b.dataset.dev); }));
-  $$("[data-unblock-dev]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); act(b, async () => { await api("/unblock", { body: { target: { kind: "device", id: b.dataset.unblockDev } } }); await load(); }, "Đã trả mạng").catch(() => {}); }));
+  $$("[data-unblock-dev]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); act(b, async () => { await api("/unblock", { body: { target: { kind: "device", id: b.dataset.unblockDev } } }); await load("fresh"); }, "Đã trả mạng").catch(() => {}); }));
   $$("[data-reboot]", root).forEach((b) => (b.onclick = async () => {
     if (!(await confirmBox(`Khởi động lại ${esc(b.dataset.label)}?`, "Mạng ở tầng này sẽ mất khoảng 1–3 phút. Camera và mọi thiết bị sẽ tự kết nối lại sau đó.", "Khởi động lại", true))) return;
     act(b, () => api("/reboot", { body: { gid: Number(b.dataset.reboot), label: b.dataset.label } }), "Đã gửi lệnh — router khởi động lại trong ~2 phút").catch(() => {});
@@ -1274,9 +1364,9 @@ function bind(root) {
   $$("[data-pblock]", root).forEach((b) => (b.onclick = async () => {
     const p = person(b.dataset.pblock); const m = Number(b.dataset.m);
     if (!m && !(await confirmBox(`Khoá mạng ${esc(p.name)}?`, "Tất cả thiết bị của " + esc(p.name) + " sẽ mất mạng cho tới khi mở lại.", "Khoá", true))) return;
-    act(b, async () => { await api("/block", { body: { target: { kind: "person", id: p.id }, minutes: m } }); await load(); }, `Đã khoá ${p.name}${m ? " " + dur(m) : ""}`).catch(() => {});
+    act(b, async () => { await api("/block", { body: { target: { kind: "person", id: p.id }, minutes: m } }); await load("fresh"); }, `Đã khoá ${p.name}${m ? " " + dur(m) : ""}`).catch(() => {});
   }));
-  $$("[data-punblock]", root).forEach((b) => (b.onclick = () => { const p = person(b.dataset.punblock); act(b, async () => { await api("/unblock", { body: { target: { kind: "person", id: p.id } } }); await load(); }, `Đã mở mạng cho ${p.name}`).catch(() => {}); }));
+  $$("[data-punblock]", root).forEach((b) => (b.onclick = () => { const p = person(b.dataset.punblock); act(b, async () => { await api("/unblock", { body: { target: { kind: "person", id: p.id } } }); await load("fresh"); }, `Đã mở mạng cho ${p.name}`).catch(() => {}); }));
   // wifi
   const wa = $("#wadd"); if (wa) wa.onclick = wifiCreateSheet;
   $$("[data-wt]", root).forEach((b) => (b.onclick = async () => {
@@ -1288,20 +1378,20 @@ function bind(root) {
     const on = b.classList.contains("on");
     if (on && !(await confirmBox(`Tắt “${esc(b.dataset.name)}”?`, b.dataset.iot === "1" ? "<b>Đây là WiFi IoT</b> — camera, hub, quạt… dùng mạng này sẽ mất kết nối." : "Thiết bị đang dùng WiFi này sẽ mất kết nối tới khi bật lại.", "Tắt WiFi", true))) return;
     b.classList.add("busy"); b.classList.toggle("on", !on);
-    try { await api("/wifi/toggle", { body: { gid: Number(b.dataset.gid), ssidId: Number(b.dataset.wt), enable: !on, name: b.dataset.name } }); const s = S.d.routers.find((r) => r.gid === Number(b.dataset.gid))?.ssids.find((x) => x.id === Number(b.dataset.wt)); if (s) s.enable = !on; toast(`${on ? "Đã tắt" : "Đã bật"} ${b.dataset.name} · router áp dụng sau ~30 giây`); load(); }
+    try { await api("/wifi/toggle", { body: { gid: Number(b.dataset.gid), ssidId: Number(b.dataset.wt), enable: !on, name: b.dataset.name } }); const s = S.d.routers.find((r) => r.gid === Number(b.dataset.gid))?.ssids.find((x) => x.id === Number(b.dataset.wt)); if (s) s.enable = !on; toast(`${on ? "Đã tắt" : "Đã bật"} ${b.dataset.name} · router áp dụng sau ~30 giây`); load("fresh"); }
     catch (e) { b.classList.toggle("on", on); toast(e.message, 1); }
     b.classList.remove("busy");
   }));
   $$("[data-wedit]", root).forEach((b) => (b.onclick = () => wifiEditSheet(Number(b.dataset.gid), Number(b.dataset.wedit))));
   $$("[data-wdel]", root).forEach((b) => (b.onclick = async () => {
     if (!(await confirmBox(`Xoá WiFi “${esc(b.dataset.name)}”?`, "Xoá hẳn khỏi router, không khôi phục được. Thiết bị đang dùng mạng này sẽ mất kết nối.", "Xoá WiFi", true))) return;
-    act(b, async () => { await api("/wifi/delete", { body: { gid: Number(b.dataset.gid), ssidId: Number(b.dataset.wdel), name: b.dataset.name } }); await load(); }, "Đã xoá WiFi").catch(() => {});
+    act(b, async () => { await api("/wifi/delete", { body: { gid: Number(b.dataset.gid), ssidId: Number(b.dataset.wdel), name: b.dataset.name } }); await load("fresh"); }, "Đã xoá WiFi").catch(() => {});
   }));
   // hẹn giờ
   const ra = $("#radd"); if (ra) ra.onclick = () => ruleSheet();
   $$("[data-rt]", root).forEach((b) => (b.onclick = async () => { b.classList.add("busy"); try { await api(`/rules/${b.dataset.rt}/toggle`, { method: "POST" }); const r = S.d.rules.find((x) => x.id === b.dataset.rt); r.enabled = !r.enabled; render(); } catch (e) { toast(e.message, 1); b.classList.remove("busy"); } }));
   $$("[data-re]", root).forEach((b) => (b.onclick = () => ruleSheet(S.d.rules.find((x) => x.id === b.dataset.re))));
-  $$("[data-rd]", root).forEach((b) => (b.onclick = async () => { if (await confirmBox("Xoá lịch này?", "Lịch sẽ không chạy nữa.", "Xoá", true)) act(b, async () => { await api("/rules/" + b.dataset.rd, { method: "DELETE" }); await load(); }, "Đã xoá lịch").catch(() => {}); }));
+  $$("[data-rd]", root).forEach((b) => (b.onclick = async () => { if (await confirmBox("Xoá lịch này?", "Lịch sẽ không chạy nữa.", "Xoá", true)) act(b, async () => { await api("/rules/" + b.dataset.rd, { method: "DELETE" }); await load("fresh"); }, "Đã xoá lịch").catch(() => {}); }));
   // dữ liệu
   const ej = $("#exj"); if (ej) ej.onclick = () => download(`wifi-nha-${new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)}.json`, JSON.stringify({ snapshot: S.d, inventory: S.inv }, null, 2), "application/json");
   const ec = $("#exc"); if (ec) ec.onclick = () => { const c = (x) => { let s = String(x ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }; const rows = [["Tên", "Tầng", "Loại", "Hãng", "Của ai", "WiFi", "MAC", "Lần đầu", "Lần cuối"], ...(S.d.known || []).map((k) => [k.name, k.floor, S.d.kinds?.[k.kind] || k.kind, k.vendor, person(k.owner)?.name || "", k.ssid, fmtMac(k.mac), timeVN(k.firstSeen), timeVN(k.lastSeen)])]; download(`thiet-bi-${new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)}.csv`, "\ufeff" + rows.map((r) => r.map(c).join(",")).join("\n"), "text/csv"); };
@@ -1322,7 +1412,7 @@ async function boot() {
 (async () => {
   // chờ nạp xong mọi file JS (parent.js, appblock.js…) rồi mới vẽ, tránh lỗi "abGameState is not defined"
   if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
-  try { const r = await api("/me"); S.me = r.me; if (idleTooLong()) { lockNow(); return; } boot(); } catch { if (!S.me) renderLogin(); }
+  try { const r = await api("/session"); if (r.me) { S.me = r.me; if (idleTooLong()) { lockNow(); return; } boot(); } else renderLogin(); } catch { if (!S.me) renderLogin(); }
 })();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 // Tự tải lại khi app có bản mới (mọi tài khoản, mọi máy): so số phiên bản trong /sw.js mỗi 2 phút và mỗi lần mở lại app.

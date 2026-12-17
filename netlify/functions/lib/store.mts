@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 // Phạm vi chỉ trong 1 lượt chạy nên không có chuyện máy này thấy dữ liệu cũ của máy khác. Luôn trả bản sao để code sửa object không làm bẩn bộ nhớ.
 const readCache = new AsyncLocalStorage<Map<string, any>>()
 export const withReadCache = <T,>(fn: () => Promise<T>): Promise<T> => readCache.run(new Map(), fn)
+export const reqCache = () => readCache.getStore()
 const copy = (v: any) => (v === undefined || v === null ? v : structuredClone(v))
 
 export const envGet = (name: string): string | undefined =>

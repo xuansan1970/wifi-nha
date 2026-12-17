@@ -172,8 +172,12 @@ export async function exec(a: Action, by: string): Promise<LogItem> {
     await patchSnapshot((sn) => {
       for (const r of sn.routers) r.blocked = r.blocked.filter((m: string) => !macs.includes(m))
     })
+    const dropSet = new Set(macs.map((m) => R.macKey(m)))
     await mutate((s) => {
-      s.temps = s.temps.filter((x) => x.key !== key)
+      s.temps = s.temps
+        .filter((x) => x.key !== key)
+        .map((x) => ({ ...x, macs: x.macs.filter((m) => !dropSet.has(R.macKey(m))) }))
+        .filter((x) => x.macs.length > 0)
     })
     await applyThrottle(Date.now(), by).catch(() => {})
     return { t, ok: true, by, text: `Mở mạng ${a.label}` }

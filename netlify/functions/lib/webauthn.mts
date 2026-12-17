@@ -17,7 +17,7 @@ const ALGS: Record<number, any> = {
 
 const b64u = (b: Uint8Array) => Buffer.from(b).toString("base64url")
 const un64 = (s: any) => new Uint8Array(Buffer.from(String(s ?? ""), "base64url"))
-const sha256 = async (d: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", d))
+const sha256 = async (d: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", d as BufferSource))
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && timingSafeEqual(a, b)
 const sign = (v: string) => {
   const s = envGet("APP_SECRET")
@@ -78,7 +78,7 @@ export function derToRaw(der: Uint8Array) {
   }
   return out
 }
-const importKey = (spki: Uint8Array, alg: number) => crypto.subtle.importKey("spki", spki, ALGS[alg].imp, false, ["verify"])
+const importKey = (spki: Uint8Array, alg: number) => crypto.subtle.importKey("spki", spki as BufferSource, ALGS[alg].imp, false, ["verify"])
 
 export async function register(s: Session, b: any, origin: string, rpId: string): Promise<Passkey> {
   const t = readToken(b.token, "reg")
@@ -94,7 +94,7 @@ export async function register(s: Session, b: any, origin: string, rpId: string)
   const all = await loadPasskeys()
   if (all.some((k) => k.id === id)) bad("Máy này đã bật rồi")
   if (all.filter((k) => k.uid === s.uid).length >= MAX_PER_USER) bad(`Mỗi tài khoản tối đa ${MAX_PER_USER} máy — gỡ bớt máy cũ trước`)
-  const pk: Passkey = { id, uid: s.uid, spki: b64u(un64(b.publicKey)), alg, label: String(b.label || "Thiết bị").trim().slice(0, 40) || "Thiết bị", at: Date.now(), last: 0 }
+  const pk: Passkey = { id, uid: s.uid, spki: b64u(un64(b.publicKey)), alg, label: String(b.label || "Thiết bị").replace(/[<>]/g, "").trim().slice(0, 40) || "Thiết bị", at: Date.now(), last: 0 }
   await setJSON(KEY, [...all, pk])
   return pk
 }

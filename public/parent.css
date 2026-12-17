@@ -24,7 +24,7 @@
 .pz-key.cur.on{border-color:var(--ok)}.pz-key.cur.off{border-color:var(--bad)}.pz-key.cur.ghost{border-color:var(--warn)}
 .pz-now{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--surface2);color:var(--text2)}
 .pz-key.busy{opacity:.6;pointer-events:none;animation:pulse 1.2s infinite}
-.pz-seg{display:grid!important;grid-template-columns:repeat(3,1fr);width:100%}
+.pz-seg{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
 .pz-seg button{min-height:44px}
 .pz-when{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pz-when .opt{height:48px;width:100%}

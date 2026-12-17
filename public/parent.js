@@ -33,7 +33,7 @@ function sceneKeys() {
   return `<div class="card pz-card"><div class="card-h"><h2>Bấm 1 lần</h2><div class="grow"></div><small class="hide-m">Áp dụng ngay cho cả nhà</small></div>
     <div class="pz-keys">${["on", "off"].map((k) => { const u = SCENE_UI[k]; return `<button class="pz-key ${u.c} ${sc === k && !S.d.net?.grant ? "cur" : ""}" data-scene="${k}" aria-pressed="${sc === k}">
       <span class="pz-ic">${I[u.ic]}</span><b>${u.t}</b><small>${u.d}</small>${sc === k && !S.d.net?.grant ? '<span class="pz-now">Đang dùng</span>' : ""}</button>`; }).join("")}${gameKey()}</div>
-    <div class="meta" style="margin-top:10px">${isAdmin() ? sceneScope() : "Camera, thiết bị nhà thông minh và WiFi riêng của Xuân San không bị ảnh hưởng."}</div></div>`;
+    <div class="meta" style="margin-top:10px">${isOwner() ? sceneScope() : "Camera, thiết bị nhà thông minh và WiFi riêng của Xuân San không bị ảnh hưởng."}</div></div>`;
 }
 
 // Phím nhanh chặn game: dùng chung nút data-appall của thẻ "Chặn game & nội dung" (appblock.js) → 2 chỗ luôn cùng một trạng thái
@@ -89,13 +89,13 @@ async function runScene(k, btn) {
   try {
     const r = await api("/net/scene", { body: { scene: k }, timeout: 45000 });
     S.d.net = r.net; toast(`Đã ${SCENE_VERB[k]} · router áp dụng sau ~30 giây`);
-    load(); // tải lại công tắc từng WiFi cho khớp
+    load("fresh"); // tải lại công tắc từng WiFi cho khớp
   } catch (e) { toast(e.message, 1); btn?.classList.remove("busy"); return; }
   render();
 }
 
 function timeSheet() {
-  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${SCENE_UI[PT.scene].t} lúc mấy giờ?</h3><p>Giờ đã qua trong hôm nay sẽ hẹn cho ngày mai.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>${SCENE_UI[PT.scene].t} lúc mấy giờ?</h3><p>Giờ đã qua trong hôm nay sẽ hẹn cho ngày mai.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     <div class="field"><input class="inp" type="time" id="pzt" value="21:00" style="font-size:22px;height:56px;text-align:center"></div>
     <div class="foot"><button class="btn" data-close>Huỷ</button><button class="btn pri" id="pzok">Hẹn giờ</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
@@ -103,7 +103,7 @@ function timeSheet() {
 }
 
 function addTimer(when, btn, close) {
-  return act(btn, async () => { const r = await api("/net/timer", { body: { scene: PT.scene, ...when } }); S.d.net = r.net; if (close) closeSheet(); render(); load(); }, `Đã hẹn ${SCENE_VERB[PT.scene]}`).catch(() => {});
+  return act(btn, async () => { const r = await api("/net/timer", { body: { scene: PT.scene, ...when } }); S.d.net = r.net; if (close) closeSheet(); render(); load("fresh"); }, `Đã hẹn ${SCENE_VERB[PT.scene]}`).catch(() => {});
 }
 
 function bindParent(root) {
@@ -143,7 +143,7 @@ function limitSheet(name) {
   const f = cur ? JSON.parse(JSON.stringify(cur)) : { ssid: name, enabled: true, days: [0, 1, 2, 3, 4, 5, 6], wins: [["17:00", "21:00"]] };
   const grp = wifiGroups().find((g) => g.name === name);
   const draw = () => {
-    sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.wifi}</span><div class="t"><h3>Giờ dùng “${esc(name)}”</h3><p>WiFi chỉ phát trong các khung giờ dưới đây. Áp dụng cho mọi tầng.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+    sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.wifi}</span><div class="t"><h3>Giờ dùng “${esc(name)}”</h3><p>WiFi chỉ phát trong các khung giờ dưới đây. Áp dụng cho mọi tầng.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
       <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="len" ${f.enabled ? "checked" : ""}><div><div><b>Bật giới hạn giờ</b></div><div class="meta">Tắt ô này = WiFi dùng tự do cả ngày</div></div></label>
       <div class="field"><label class="lbl">1. Ngày áp dụng</label><div class="opts" id="ldp">${DAY_PRESET.map(([l, d], i) => `<button class="opt ${f.days.join() === d.join() ? "on" : ""}" data-dp="${i}">${l}</button>`).join("")}</div>
         <div class="opts" id="ldy" style="margin-top:8px">${DAY_ORDER.map((d) => `<button class="opt ${f.days.includes(d) ? "on" : ""}" data-d="${d}" style="min-width:46px">${DAYS[d]}</button>`).join("")}</div>
@@ -155,7 +155,7 @@ function limitSheet(name) {
       <div class="lbl" style="margin-top:18px">Mật khẩu WiFi</div>
       <div class="meta" id="pwcur" style="margin-bottom:8px">Bấm “Xem” để hiện mật khẩu đang dùng.</div>
       <div class="opts"><button class="opt" id="pwshow">${I.eye}Xem mật khẩu</button><button class="opt" id="pwchg">${I.edit}Đổi mật khẩu</button></div>
-      ${grp && !grp.private ? `<div class="lbl" style="margin-top:18px">Xoá WiFi</div><div class="opts"><button class="opt" id="wdelall" style="color:var(--red,#e5484d)">${I.trash}Xoá “${esc(name)}” ở ${grp.items.length} tầng</button></div>` : ""}
+      ${grp && !grp.private ? `<div class="lbl" style="margin-top:18px">Xoá WiFi</div><div class="opts"><button class="opt" id="wdelall" style="color:var(--bad)">${I.trash}Xoá “${esc(name)}” ở ${grp.items.length} tầng</button></div>` : ""}
       <div class="foot">${cur ? `<button class="btn red" id="ldel">${I.trash}Bỏ giới hạn</button>` : ""}<button class="btn" data-close>Huỷ</button><button class="btn pri" id="lsave">Lưu</button></div>`);
     $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
     const sync = () => { f.enabled = $("#len").checked; f.wins = f.wins.map((_, i) => [$(`[data-wa="${i}"]`).value, (v => v === "23:59" ? "24:00" : v)($(`[data-wb="${i}"]`).value)]); };
@@ -165,14 +165,14 @@ function limitSheet(name) {
     $$("[data-wp]").forEach((b) => (b.onclick = () => { sync(); f.wins = JSON.parse(JSON.stringify(WIN_PRESET[+b.dataset.wp][1])); draw(); }));
     $$("[data-wx]").forEach((b) => (b.onclick = () => { sync(); f.wins.splice(+b.dataset.wx, 1); draw(); }));
     const items = wifiGroups().find((g) => g.name === name)?.items || [];
-    $("#pwshow").onclick = () => act($("#pwshow"), async () => { const r = await api("/wifi/secret", { body: { gid: items[0].r.gid, ssidId: items[0].s.id } }); $("#pwcur").innerHTML = `Mật khẩu đang dùng: <b style="user-select:all;font-size:17px">${esc(r.password || "(không có)")}</b>`; }).catch(() => {});
-    $("#pwchg").onclick = () => passwordSheet(name, items);
+    $("#pwshow").onclick = () => { if (!items.length) return toast("Không tìm thấy WiFi trên router", 1); act($("#pwshow"), async () => { const r = await api("/wifi/secret", { body: { gid: items[0].r.gid, ssidId: items[0].s.id } }); $("#pwcur").innerHTML = `Mật khẩu đang dùng: <b style="user-select:all;font-size:17px">${esc(r.password || "(không có)")}</b>`; }).catch(() => {}); };
+    $("#pwchg").onclick = () => { if (!items.length) return toast("Không tìm thấy WiFi trên router", 1); passwordSheet(name, items); };
     if ($("#wdelall")) $("#wdelall").onclick = () => deleteWifiAll(name, items, cur);
     $$("#lws input").forEach((x) => (x.onchange = () => { sync(); draw(); }));
     $("#lsave").onclick = () => { sync(); if (!f.days.length) return toast("Chọn ít nhất 1 ngày", 1); const bad = f.wins.find(([a, b]) => !(a < b)); if (bad) return toast(`Khung ${bad[0]}–${bad[1]}: giờ kết thúc phải sau giờ bắt đầu`, 1);
-      act($("#lsave"), async () => { const r = await api("/net/limits", { body: f, timeout: 45000 }); S.d.net = r.net; closeSheet(); load(); render(); }, "Đã lưu giờ dùng WiFi").catch(() => {}); };
+      act($("#lsave"), async () => { const r = await api("/net/limits", { body: f, timeout: 45000 }); S.d.net = r.net; closeSheet(); load("fresh"); render(); }, "Đã lưu giờ dùng WiFi").catch(() => {}); };
     if ($("#ldel")) $("#ldel").onclick = async () => { if (!(await confirmBox(`Bỏ giới hạn “${esc(name)}”?`, "WiFi sẽ dùng tự do cả ngày. Nếu đang tắt do ngoài giờ thì bấm bật lại ở mục WiFi nhanh.", "Bỏ giới hạn", true))) return;
-      act(null, async () => { const r = await api("/net/limits/" + cur.id, { method: "DELETE" }); S.d.net = r.net; render(); load(); }, "Đã bỏ giới hạn").catch(() => {}); };
+      act(null, async () => { const r = await api("/net/limits/" + cur.id, { method: "DELETE" }); S.d.net = r.net; render(); load("fresh"); }, "Đã bỏ giới hạn").catch(() => {}); };
   };
   draw();
 }
@@ -184,11 +184,11 @@ async function deleteWifiAll(name, items, lim) {
   if (!bad.length && lim) await api("/net/limits/" + lim.id, { method: "DELETE" }).then((r) => { S.d.net = r.net; }).catch(() => {});
   if (bad.length) toast(`${bad.length}/${items.length} tầng chưa xoá được: ${bad[0].reason?.message || ""}`, 1);
   else toast(`Đã xoá WiFi ${name} · router áp dụng sau ~30 giây`);
-  closeSheet(); await load(); render();
+  closeSheet(); await load("fresh"); render();
 }
 // Đổi mật khẩu 1 WiFi ở mọi tầng cùng lúc
 function passwordSheet(name, items) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.lock}</span><div class="t"><h3>Đổi mật khẩu “${esc(name)}”</h3><p>Đổi cùng lúc ở ${items.length} tầng. Mọi máy đang dùng WiFi này phải nhập lại mật khẩu mới.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+  sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.lock}</span><div class="t"><h3>Đổi mật khẩu “${esc(name)}”</h3><p>Đổi cùng lúc ở ${items.length} tầng. Mọi máy đang dùng WiFi này phải nhập lại mật khẩu mới.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
     <div class="field"><label class="lbl">Mật khẩu mới (ít nhất 8 ký tự)</label><input class="inp" id="npw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="63" style="font-size:18px"></div>
     <div class="field"><label class="lbl">Nhập lại</label><input class="inp" id="npw2" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="63" style="font-size:18px"></div>
     <div class="foot"><button class="btn" data-close>Huỷ</button><button class="btn pri" id="npws">Đổi mật khẩu</button></div>`);

@@ -45,17 +45,17 @@ async function toggleWifiGroup(b) {
   b.classList.remove("busy");
   if (bad.length) toast(`${bad.length}/${todo.length} tầng chưa đổi được: ${bad[0].reason?.message || ""}`, 1);
   else toast(`${want ? "Đã bật" : "Đã tắt"} ${g.name} · router áp dụng sau ~30 giây`);
-  render(); load();
+  render(); load("fresh");
 }
 // Giờ nghỉ chung cho cả nhà (tắt mọi WiFi gia đình theo giờ + ngày)
 function familySheet() {
   const draw = () => {
     const R = S.d.net?.rules || [];
-    sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.clock}</span><div class="t"><h3>Giờ nghỉ cả nhà</h3><p>Tới giờ nghỉ, <b>mọi WiFi</b> tự tắt; hết giờ tự mở lại. Được ưu tiên hơn giờ dùng của từng WiFi.</p></div><button class="btn ghost icon" data-close>${I.x}</button></div>
+    sheet(`<div class="grab"></div><div class="sheet-h"><span class="av soft">${I.clock}</span><div class="t"><h3>Giờ nghỉ cả nhà</h3><p>Tới giờ nghỉ, <b>mọi WiFi</b> tự tắt; hết giờ tự mở lại. Được ưu tiên hơn giờ dùng của từng WiFi.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
       ${R.length ? `<div class="list">${R.map((r) => `<div class="row lim-row" style="cursor:default;opacity:${r.enabled ? 1 : .55}"><div style="min-width:0"><div class="nm" style="white-space:normal;display:block">Tắt ${esc(r.offAt)} → mở ${esc(r.onAt)}</div>
         <div class="meta">${esc(r.name)} · ${dayTxt(r.days)}${r.mode === "ghost" ? " · <b>giả mạng hỏng</b>" : ""}</div>${r.enabled ? dayBar(ruleWins(r)) : '<div class="meta">Đang tạm tắt</div>'}</div>
-        <div class="rr" style="flex-direction:column;align-items:flex-end;gap:6px"><button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" aria-label="Bật/tắt giờ nghỉ" data-fr-t="${esc(r.id)}"></button>
-        <div style="display:flex"><button class="btn ghost sm icon" data-fr-e="${esc(r.id)}" aria-label="Sửa">${I.edit}</button><button class="btn ghost sm icon" data-fr-d="${esc(r.id)}" aria-label="Xoá">${I.trash}</button></div></div></div>`).join("")}</div>`
+        <div class="rr" style="flex-direction:column;align-items:flex-end;gap:6px">${r.id === "mac-dinh" ? '<span class="chip ok">Mặc định</span>' : `<button class="sw ${r.enabled ? "on" : ""}" role="switch" aria-checked="${r.enabled}" aria-label="Bật/tắt giờ nghỉ" data-fr-t="${esc(r.id)}"></button>`}
+        <div style="display:flex"><button class="btn ghost sm icon" data-fr-e="${esc(r.id)}" aria-label="Sửa">${I.edit}</button>${r.id === "mac-dinh" ? "" : `<button class="btn ghost sm icon" data-fr-d="${esc(r.id)}" aria-label="Xoá">${I.trash}</button>`}</div></div></div>`).join("")}</div>`
         : `<div class="empty"><b>Chưa có giờ nghỉ chung</b>Ví dụ: tắt cả nhà 21:00 → mở 6:30 mỗi ngày.</div>`}
       <div class="foot"><button class="btn" data-close>Đóng</button><button class="btn pri" id="fradd">${I.plus}Thêm giờ nghỉ</button></div>`);
     $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
@@ -132,7 +132,7 @@ function vLog() {
   const KC = { parent: ["var(--pri-soft)", "var(--pri)", I.user], auto: ["var(--surface2)", "var(--text2)", I.clock], err: ["var(--bad-soft)", "var(--bad)", I.alert], cam: ["var(--surface2)", "var(--mut)", I.camera], admin: ["var(--ok-soft)", "var(--ok)", I.check || I.clock] };
   const counts = Object.fromEntries(LOG_F.map(([k]) => [k, (S.log || []).filter((l) => { const x = logKind(l); return k === "all" || (k === "main" ? x !== "cam" : x === k); }).length]));
   return header("Nhật ký") + `<div class="seg" style="margin-bottom:14px;max-width:100%">${LOG_F.map(([k, l]) => `<button data-logf="${k}" class="${S.logF === k ? "on" : ""}">${l} <span class="num">${counts[k]}</span></button>`).join("")}</div>
-  ${days.length ? `<div class="log-days">` + days.slice(0, 14).map((g) => `<div class="card"><div class="card-h"><h2>${dayWord(g.t) === "hôm nay" ? "Hôm nay" : dayWord(g.t) === "ngày mai" ? "" : new Date(g.t).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "long", day: "2-digit", month: "2-digit" })}</h2><div class="grow"></div><span class="chip">${g.items.reduce((a, x) => a + x.n, 0)}</span></div>
+  ${days.length ? `<div class="log-days">` + days.slice(0, 14).map((g) => `<div class="card"><div class="card-h"><h2>${dayWord(g.t) === "hôm nay" ? "Hôm nay" : dayWord(g.t) === "ngày mai" ? "Ngày mai" : new Date(g.t).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "long", day: "2-digit", month: "2-digit" })}</h2><div class="grow"></div><span class="chip">${g.items.reduce((a, x) => a + x.n, 0)}</span></div>
     <div class="list">${g.items.map((x) => { const [bg, fg, ic] = KC[logKind(x)]; return `<div class="row log-row" style="cursor:default"><span class="av" style="background:${bg};color:${fg}">${ic}</span><div style="min-width:0"><div class="log-t">${esc(x.text)}${x.n > 1 ? ` <span class="chip" style="height:20px">×${x.n}</span>` : ""}</div><div class="meta">${esc(x.by)} · ${x.n > 1 ? `${hmVN(x.first)}–${hmVN(x.t)}` : hmVN(x.t)}</div></div></div>`; }).join("")}</div></div>`).join("") + `</div>`
     : `<div class="empty"><b>Chưa có hoạt động</b>Mọi thao tác bật/tắt, khoá máy, hẹn giờ sẽ hiện ở đây.</div>`}
   ${isOwner() ? `<div class="card"><div class="card-h"><h2>Xuất dữ liệu</h2></div><div class="opts"><button class="btn sm" data-go="data">${I.db}Mở kho dữ liệu</button></div></div>` : ""}`;

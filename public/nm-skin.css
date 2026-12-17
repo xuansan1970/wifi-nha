@@ -25,19 +25,24 @@
 
 /* điều hướng */
 .nav{border-radius:16px}
-.nav:hover{background:var(--nm-raise)}
 .nav.on{background:var(--nm-grad);color:#fff;box-shadow:var(--nm-sh-btn)}
-.nav[data-tip]:hover::after{background:var(--nm-solid)!important;color:var(--nm-ink)!important;box-shadow:var(--nm-sh)}
 
 /* nút */
 .btn{border-radius:14px;background:var(--nm-raise2);border-color:var(--nm-line2);box-shadow:var(--nm-inset);color:var(--nm-ink2)}
-.btn:hover{background:var(--nm-solid);border-color:var(--nm-line2)}
 .btn.pri,:root[data-theme="dark"] .btn.pri{background:var(--nm-grad);border-color:transparent;color:#fff;box-shadow:var(--nm-sh-btn)}
-.btn.pri:hover{filter:brightness(1.05) saturate(1.05);background:var(--nm-grad)}
-.btn.red{background:var(--nm-bad-soft);color:var(--nm-bad)}.btn.red:hover{background:var(--nm-bad-soft);filter:brightness(.98)}
-.btn.green{background:var(--nm-ok-soft);color:var(--nm-ok)}.btn.green:hover{background:var(--nm-ok-soft);filter:brightness(.98)}
+.btn.red{background:var(--nm-bad-soft);color:var(--nm-bad)}
+.btn.green{background:var(--nm-ok-soft);color:var(--nm-ok)}
 .btn.ghost{background:transparent;box-shadow:none;border-color:transparent}
-.btn.ghost:hover{background:var(--nm-raise)}
+@media (hover:hover) and (pointer:fine){
+  .nav:hover{background:var(--nm-raise)}
+  .nav[data-tip]:hover::after{background:var(--nm-solid)!important;color:var(--nm-ink)!important;box-shadow:var(--nm-sh)}
+  .btn:hover{background:var(--nm-solid);border-color:var(--nm-line2)}
+  .btn.pri:hover{filter:brightness(1.05) saturate(1.05);background:var(--nm-grad)}
+  .btn.red:hover{background:var(--nm-bad-soft);filter:brightness(.98)}
+  .btn.green:hover{background:var(--nm-ok-soft);filter:brightness(.98)}
+  .btn.ghost:hover{background:var(--nm-raise)}
+  .row:hover{background:var(--nm-raise)}
+}
 .chip{border-color:transparent;background:var(--nm-raise2)}
 .chip.ok .dot,.chip.ok i{animation:nm-pulse 1.8s infinite}
 
@@ -52,7 +57,6 @@
 .search,.inp{background-color:var(--nm-raise2);border-color:var(--nm-line);border-radius:14px}
 .search:focus,.inp:focus{border-color:var(--nm-pri);box-shadow:0 0 0 4px var(--nm-pri-soft)}
 .stats div{background:var(--nm-raise);border:1px solid var(--nm-line)}
-.row:hover{background:var(--nm-raise)}
 .row + .row{border-top-color:var(--nm-hair)}
 .tbl th{border-bottom-color:var(--nm-hair)}.tbl td{border-bottom-color:var(--nm-hair)}
 .empty{border-color:var(--nm-line2);background:var(--nm-raise)}

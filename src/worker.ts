@@ -36,6 +36,7 @@ export class StoreDO extends DurableObject {
       .toArray()
   }
   async versionGet(id: number) {
+    this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS versions (id INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, t INTEGER NOT NULL, data TEXT NOT NULL)")
     const r = this.ctx.storage.sql.exec("SELECT k, data FROM versions WHERE id=?", id).toArray()[0] as any
     return r ? { k: r.k as string, value: JSON.parse(r.data) } : null
   }
@@ -108,7 +109,7 @@ export default {
     h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     h.set("Referrer-Policy", "strict-origin-when-cross-origin")
     h.set("X-Robots-Tag", "noindex, nofollow")
-    if (["/theme-init.js", "/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/polish.css", "/ios.css", "/nm-glass.css", "/nm-skin.css", "/nm-fx.js", "/ios-sa.js", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/sw.js"].includes(url.pathname)) {
+    if (["/", "/index.html", "/theme-init.js", "/app.js", "/faceid.js", "/news.js", "/app.css", "/parent.js", "/parent.css", "/layout.css", "/polish.css", "/ios.css", "/nm-glass.css", "/nm-skin.css", "/nm-fx.js", "/ios-sa.js", "/views.js", "/insight.js", "/appblock.js", "/sessions.js", "/sw.js"].includes(url.pathname)) {
       h.set("Cache-Control", "no-cache, must-revalidate")
     }
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })

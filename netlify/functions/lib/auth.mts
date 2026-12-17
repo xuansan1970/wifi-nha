@@ -102,8 +102,9 @@ export async function login(uid: string, pin: string, ip = "?"): Promise<{ user?
   const users = await loadUsers()
   const group = uid === PARENT_GROUP ? users.filter((x) => x.role === "parent") : users.filter((x) => x.id === uid)
   if (!group.length) return { error: "Chọn tài khoản" }
-  const kIp = `pin-ip-${uid}-${ip}`
-  const kAll = `pin-all-${uid}`
+  const bucket = uid === PARENT_GROUP || group.every((x) => x.role === "parent") ? PARENT_GROUP : uid
+  const kIp = `pin-ip-${bucket}-${ip}`
+  const kAll = `pin-all-${bucket}`
   const [ci, ca] = await Promise.all([peek(kIp, WIN), peek(kAll, WIN)])
   if (ci.n >= 5 || ca.n >= 20) {
     const left = Math.ceil((Math.max(ci.n >= 5 ? ci.start : 0, ca.n >= 20 ? ca.start : 0) + WIN - Date.now()) / 60000)
@@ -119,6 +120,6 @@ export async function login(uid: string, pin: string, ip = "?"): Promise<{ user?
   }
   const [ni, na] = await Promise.all([bump(kIp, WIN), bump(kAll, WIN)])
   if (na.n === 20)
-    await raise(`pin-all-${uid}`, "Có người đang dò PIN WiFi Nhà", `Tài khoản "${uid}" bị nhập sai PIN 20 lần trong 15 phút (lần gần nhất từ IP ${ip}). Đã khoá đăng nhập tài khoản này 15 phút.`, 6 * 3600e3, true)
+    await raise(kAll, "Có người đang dò PIN WiFi Nhà", `Tài khoản "${bucket}" bị nhập sai PIN 20 lần trong 15 phút (lần gần nhất từ IP ${ip}). Đã khoá đăng nhập tài khoản này 15 phút.`, 6 * 3600e3, true)
   return { error: ni.n >= 5 ? "Sai 5 lần — khoá 15 phút" : `Sai mã PIN (còn ${5 - ni.n} lần thử)` }
 }

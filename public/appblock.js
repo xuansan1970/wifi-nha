@@ -35,16 +35,17 @@ function appSchedSheet() {
   const sync = () => { s.from = $("#abF").value || s.from; s.to = $("#abT").value || s.to; };
   const tog = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const draw = () => {
-    sheet(`<div class="sheet-h"><div class="t"><h3>Giờ chặn</h3><p>Trong giờ này các nhóm đã chọn bị chặn cho cả nhà. Hết giờ tự mở lại.</p></div></div>
+    sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Giờ chặn</h3><p>Trong giờ này các nhóm đã chọn bị chặn cho cả nhà. Hết giờ tự mở lại.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>
       <div class="row wf-row" style="cursor:default"><div><div class="nm">Bật giờ chặn</div></div><button class="sw ${s.enabled ? "on" : ""}" role="switch" aria-checked="${s.enabled}" aria-label="Bật giờ chặn" id="abEn"></button></div>
       <div class="field two" style="margin-top:12px"><div><label class="lbl">Chặn từ</label><input class="inp" type="time" id="abF" value="${s.from}"></div><div><label class="lbl">Mở lại lúc</label><input class="inp" type="time" id="abT" value="${s.to}"></div></div>
       <label class="lbl">Ngày áp dụng</label><div class="opts" id="abD" style="margin-bottom:16px">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="opt ${s.days.includes(d) ? "on" : ""}" data-d="${d}">${DAYS[d]}</button>`).join("")}</div>
       <label class="lbl">Chặn những nhóm nào</label><div class="opts" id="abG" style="margin-bottom:16px">${G.map((g) => `<button class="opt ${s.groups.includes(g.id) ? "on" : ""}" data-g="${g.id}">${esc(g.name)}</button>`).join("")}</div>
       <button class="btn pri" id="abS" style="width:100%">Lưu giờ chặn</button>`);
+    $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
     $("#abEn").onclick = () => { sync(); s.enabled = !s.enabled; draw(); };
     $("#abD").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; sync(); s.days = tog(s.days, Number(b.dataset.d)); draw(); };
     $("#abG").onclick = (e) => { const b = e.target.closest("[data-g]"); if (!b) return; sync(); s.groups = tog(s.groups, b.dataset.g); draw(); };
-    $("#abS").onclick = () => { sync(); act($("#abS"), async () => { await api("/apps/sched", { body: s }); await load(); closeSheet(); }, "Đã lưu giờ chặn").catch(() => {}); };
+    $("#abS").onclick = () => { sync(); act($("#abS"), async () => { await api("/apps/sched", { body: s }); await load("fresh"); closeSheet(); }, "Đã lưu giờ chặn").catch(() => {}); };
   };
   draw();
 }
@@ -61,13 +62,14 @@ function abStatsHtml() {
 }
 function appMoreSheet() {
   const a = S.d.apps, keepY = $("#sheet").scrollTop, open = $("#scrim").classList.contains("show") && $("#abMore");
-  sheet(`<div class="sheet-h" id="abMore"><div class="t"><h3>Chặn thêm</h3><p>Gạt để chặn cho mọi máy dùng WiFi nhà. Gạt lại để mở.</p></div></div>${abAlerts(a)}
+  sheet(`<div class="grab"></div><div class="sheet-h" id="abMore"><div class="t"><h3>Chặn thêm</h3><p>Gạt để chặn cho mọi máy dùng WiFi nhà. Gạt lại để mở.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div>${abAlerts(a)}
     ${a.groups.filter((g) => g.id !== "game").map((g) => `<div class="lbl" style="margin-top:14px">${esc(g.name)}</div><div class="list">${abItems(g.id).filter((x) => x.id !== "bypass").map(abRow).join("")}</div>`).join("")}
     <div class="lbl" style="margin-top:18px">Tên miền tự thêm để chặn</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${abDomList("deny", a.custom)}</div>
     <div style="display:flex;gap:8px"><input class="inp" id="abDn" placeholder="vd: gamevui.vn" autocapitalize="off" autocomplete="off"><button class="btn" data-abadd="deny">Chặn</button></div>
     <div class="lbl" style="margin-top:18px">Tên miền luôn cho qua (thắng mọi luật chặn)</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${abDomList("allow", a.allow)}</div>
     <div style="display:flex;gap:8px"><input class="inp" id="abAl" placeholder="vd: hocmai.vn" autocapitalize="off" autocomplete="off"><button class="btn" data-abadd="allow">Cho qua</button></div>
     <div class="lbl" style="margin-top:18px">Lượt lọc trong tháng</div><div id="abSt">${abStatsHtml()}</div>`);
+  $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
   if (open) $("#sheet").scrollTop = keepY;
 }
 async function abLoadStats() { try { abStats = await api("/apps/stats"); } catch (e) { abStats = { error: e.message }; } const el = $("#abSt"); if (el) el.innerHTML = abStatsHtml(); }
@@ -75,14 +77,26 @@ const abRefreshSheet = () => { if ($("#abMore") && $("#scrim").classList.contain
 document.addEventListener("click", async (e) => {
   const sw = e.target.closest("[data-appsw]");
   if (sw) {
-    const x = S.d.apps.items.find((y) => y.id === sw.dataset.appsw), on = !x.on;
+    if (sw.classList.contains("busy")) return;
+    const x = S.d.apps.items.find((y) => y.id === sw.dataset.appsw);
+    if (!x) return;
+    const on = !x.on;
     if (!on && x.active && (S.d.apps.inWindow || x.id === "bypass")) toast(`${x.name} vẫn bị chặn ${x.id === "bypass" ? "khi còn chặn game" : "tới hết giờ chặn"}`);
-    return act(null, async () => { await api("/apps/toggle", { body: { app: x.id, on } }); await load(); abRefreshSheet(); }, on ? `Đã chặn ${x.name}` : `Đã bỏ chặn ${x.name}`).catch(() => {});
+    sw.classList.add("busy"); sw.classList.toggle("on", on); sw.setAttribute("aria-checked", String(on));
+    try {
+      await api("/apps/toggle", { body: { app: x.id, on } });
+      toast(on ? `Đã chặn ${x.name}` : `Đã bỏ chặn ${x.name}`);
+      await load("fresh"); abRefreshSheet();
+    } catch (err) {
+      sw.classList.toggle("on", !on); sw.setAttribute("aria-checked", String(!on));
+      toast(err.message, 1);
+    } finally { sw.classList.remove("busy"); }
+    return;
   }
   const all = e.target.closest("[data-appall]");
   if (all) {
     const on = all.dataset.appall === "1";
-    return act(all, async () => { await api("/apps/all", { body: { on } }); await load(); }, on ? "Đã chặn toàn bộ game" : S.d.apps.inWindow ? "Đã gỡ công tắc, nhưng đang trong giờ chặn nên game vẫn bị chặn tới hết giờ" : "Đã gỡ toàn bộ chặn game").catch(() => {});
+    return act(all, async () => { await api("/apps/all", { body: { on } }); await load("fresh"); }, on ? "Đã chặn toàn bộ game" : S.d.apps.inWindow ? "Đã gỡ công tắc, nhưng đang trong giờ chặn nên game vẫn bị chặn tới hết giờ" : "Đã gỡ toàn bộ chặn game").catch(() => {});
   }
   if (e.target.closest("[data-appsched]")) return appSchedSheet();
   if (e.target.closest("[data-appmore]")) { appMoreSheet(); return abLoadStats(); }
@@ -91,14 +105,15 @@ document.addEventListener("click", async (e) => {
     const list = add ? add.dataset.abadd : del.dataset.abdel;
     const domain = add ? $(list === "deny" ? "#abDn" : "#abAl").value : del.dataset.dom;
     if (!String(domain).trim()) return toast("Nhập tên miền trước", 1);
-    return act(add || null, async () => { await api("/apps/domain", { body: { list, domain, add: !!add } }); await load(); abRefreshSheet(); }, add ? "Đã thêm" : "Đã gỡ").catch(() => {});
+    return act(add || null, async () => { await api("/apps/domain", { body: { list, domain, add: !!add } }); await load("fresh"); abRefreshSheet(); }, add ? "Đã thêm" : "Đã gỡ").catch(() => {});
   }
 });
 // Đang ở nhà mà NextDNS chưa biết IP nhà: trình duyệt gọi link cập nhật (chỉ gọi được từ trong mạng nhà), rồi báo server đọc lại
 let abRelinkAt = 0;
 function abRelink() {
+  if (!S.me || document.hidden) return;
   const u = S.d?.apps?.relink; if (!u || Date.now() - abRelinkAt < 120000) return;
   abRelinkAt = Date.now();
-  fetch(u, { mode: "no-cors", cache: "no-store" }).then(() => api("/apps/relinked", { body: {} })).then(() => load()).catch(() => {});
+  fetch(u, { mode: "no-cors", cache: "no-store" }).then(() => api("/apps/relinked", { body: {} })).then(() => load("fresh")).catch(() => {});
 }
 setInterval(abRelink, 15000);

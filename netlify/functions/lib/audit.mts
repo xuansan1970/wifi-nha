@@ -10,7 +10,7 @@ export const AUDIT_ID = "2026-11-24-3"
 // Tên miền cần biết VÌ SAO bị chặn (đọc lý do từ nhật ký NextDNS)
 const WHY = ["play.google.com", "apps.apple.com", "www.youtube.com", "dl.ops.kgvn.garenanow.com"]
 const GAME_RE = /garena|roblox|rbx|discord|tencent|qq\.com|gcloud|proxima|intlgame|igamecj|timi|anticheat|riot|steam|epicgames|supercell|moonton|mihoyo|hoyoverse|pubg|freefire|minecraft|xbox|playstation|unity3d|gameloft|vnggames|zing/i
-const safe = async <T>(p: Promise<T>): Promise<T | { error: string }> => p.catch((e: any) => ({ error: String(e?.message || e).slice(0, 140) }))
+const safe = async <T,>(p: Promise<T>): Promise<T | { error: string }> => p.catch((e: any) => ({ error: String(e?.message || e).slice(0, 140) }))
 
 // mode "router": chỉ phần router + lý do chặn (ít lượt gọi mạng; gói Free của Workers trần 50 lượt mỗi lần chạy)
 export async function blockAudit(mode: "full" | "router" = "full") {

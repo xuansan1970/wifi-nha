@@ -126,3 +126,17 @@ test("lịch mặc định: mở 06:30, tắt 21:00 mọi ngày, luôn bật; s�
   assert.equal(lastFlip([d], vnMs(TUE, "20:59"))!.scene, "on")
   assert.equal(lastFlip([d], vnMs(TUE, "21:00"))!.scene, "off")
 })
+
+test("WN-02: lịch liền kề hoặc chồng nhau (19:00–21:00 + 21:00–06:30) không tự mở mạng ở ranh giới", () => {
+  const study = rule({ id: "study", name: "Giờ học tối", days: [0, 1, 2, 3, 4, 5, 6], offAt: "19:00", onAt: "21:00" })
+  const night = defaultRule()
+  const rules = [study, night]
+  assert.ok(inOffWindow(rules, vnMs(MON, "19:00")), "19:00 tắt")
+  assert.ok(inOffWindow(rules, vnMs(MON, "21:00")), "21:00 vẫn nằm trong giờ nghỉ đêm")
+  assert.equal(lastFlip(rules, vnMs(MON, "21:05"))!.scene, "off")
+  assert.equal(lastFlip(rules, vnMs(TUE, "06:29"))!.scene, "off")
+  assert.equal(lastFlip(rules, vnMs(TUE, "06:30"))!.scene, "on")
+  const nx = nextChange(rules, vnMs(MON, "19:05"))!
+  assert.equal(nx.on, true)
+  assert.equal(nx.at, vnMs(TUE, "06:30"))
+})
