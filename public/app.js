@@ -230,13 +230,15 @@ async function renderLogin(pre) {
   let uid = pre || localStorage.getItem("wn_uid") || users[0]?.id || "";
   if (!users.some((u) => u.id === uid)) uid = users[0]?.id || "";
   let pin = "", loggingIn = false;
+  // Số chữ số của tài khoản đang chọn: quản trị đặt được 4–8 số, ô Ba Mẹ là 4 số. Đủ số là tự đăng nhập.
+  const need = () => Math.min(8, Math.max(4, Number(users.find((u) => u.id === uid)?.len) || 4));
   const root = $("#root");
   const draw = () => {
     root.innerHTML = `<div class="login"><div class="card">
       <img src="/icon.svg" width="56" height="56" alt="" style="border-radius:16px">
       <h1>WiFi Nhà</h1><div class="sub">Chọn tài khoản và nhập mã PIN</div>
       <div class="who">${users.map((u, i) => `<button type="button" data-u="${u.id}" class="${u.id === uid ? "on" : ""}"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span>${esc(u.name)}</button>`).join("") || '<div class="err" role="alert">Không tải được danh sách tài khoản</div>'}</div>
-      <div class="pinbox" id="pb" aria-label="Mã PIN, ${pin.length}/4 chữ số">${[0, 1, 2, 3].map((i) => `<i class="${i < pin.length ? "f" : ""}"></i>`).join("")}</div>
+      <div class="pinbox" id="pb" aria-label="Mã PIN, ${pin.length}/${need()} chữ số">${Array.from({ length: need() }, (_, i) => i).map((i) => `<i class="${i < pin.length ? "f" : ""}"></i>`).join("")}</div>
       <div class="err" id="le" role="alert"></div>
       <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="k-ghost" data-k="c">Xoá</button><button type="button" data-k="0">0</button><button type="button" class="k-ghost" data-k="b" aria-label="Xoá một số">⌫</button></div>
       ${typeof fidLoginBtn === "function" ? fidLoginBtn() : ""}
@@ -252,11 +254,11 @@ async function renderLogin(pre) {
   };
   const key = async (k) => {
     if (loggingIn || S.me) return;
-    if (k === "c") pin = ""; else if (k === "b") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+    if (k === "c") pin = ""; else if (k === "b") pin = pin.slice(0, -1); else if (pin.length < need()) pin += k;
     const pb = $("#pb");
-    if (pb) pb.setAttribute("aria-label", `Mã PIN, ${pin.length}/4 chữ số`);
+    if (pb) pb.setAttribute("aria-label", `Mã PIN, ${pin.length}/${need()} chữ số`);
     $$("#pb i").forEach((x, i) => x.classList.toggle("f", i < pin.length));
-    if (pin.length === 4) {
+    if (pin.length === need()) {
       loggingIn = true;
       try {
         if (_logoutP) await _logoutP;
@@ -267,7 +269,7 @@ async function renderLogin(pre) {
         const box = $("#pb");
         if (box) { box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake"); }
         pin = "";
-        setTimeout(() => { if ($("#pb")) $("#pb").setAttribute("aria-label", "Mã PIN, 0/4 chữ số"); $$("#pb i").forEach((x) => x.classList.remove("f")); }, 300);
+        setTimeout(() => { if ($("#pb")) $("#pb").setAttribute("aria-label", `Mã PIN, 0/${need()} chữ số`); $$("#pb i").forEach((x) => x.classList.remove("f")); }, 300);
       } finally { loggingIn = false; }
     }
   };
@@ -434,7 +436,7 @@ function liveCard() {
     return `<div class="row live-row" data-dev="${c.mac}"><span class="av" style="background:${b ? "var(--bad)" : e ? "var(--mute, #8a94a6)" : floorC(c.floor)}">${kindIc(c.kind)}</span><div style="min-width:0"><div class="nm"><span class="ell">${esc(c.name)}</span></div><div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px">${chip}<span class="ell" style="min-width:0">${meta}</span></div></div><div class="rr">${btn}</div></div>`;
   };
   return `<div class="card"><div class="card-h"><h2>Thiết bị đang truy cập</h2><div class="grow"></div><span class="chip">${nOn} online</span><span class="chip ${nB ? "bad" : ""}">${nB} đang bóp</span></div>
-    <div class="meta" style="margin:-4px 0 8px">Bóp = vẫn nối WiFi nhưng mạng còn 1 Kbps. Chặn game = bóp mọi máy (trừ TV). Đá = văng khỏi WiFi, chỉ dùng khi nói không nghe. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
+    <div class="meta" style="margin:-4px 0 8px">Bóp = máy đó vẫn nối WiFi nhưng mạng còn 1 Kbps. Chặn game = lọc tên miền game và giảm tốc cả WiFi gia đình còn 64 Kbps (trừ TV). Đá = văng khỏi WiFi, chỉ dùng khi nói không nghe. Máy của Xuân San được miễn; camera và đồ thông minh không hiện ở đây và không bao giờ bị bóp.</div>
     ${cl.length ? `<div class="list">${cl.map(row).join("")}</div>` : `<div class="empty"><b>Chưa thấy máy nào</b>Danh sách cập nhật mỗi 5 phút.</div>`}</div>`;
 }
 // Xoay/thu phóng qua ngưỡng điện thoại ↔ màn lớn: vẽ lại khung cho đúng bố cục
@@ -774,11 +776,11 @@ function setCols(html) {
   return `<div class="set-grid">${col(0)}${col(1)}</div>`;
 }
 function accountsHtml(users) {
-  return users.filter((u) => isOwner() || u.role !== "admin").map((u, i) => `<div class="row" style="cursor:default"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span><div><div class="nm">${esc(u.name)}</div><div class="meta">${u.role === "admin" ? "Quản trị" : "Phụ huynh"}</div></div><button class="btn sm" data-pin="${u.id}" data-n="${esc(u.name)}">Đổi PIN</button></div>`).join("");
+  return users.filter((u) => isOwner() || u.role !== "admin").map((u, i) => `<div class="row" style="cursor:default"><span class="av round" style="background:${PEOPLE_C[i % 6]}">${esc(ini(u.name))}</span><div><div class="nm">${esc(u.name)}</div><div class="meta">${u.role === "admin" ? "Quản trị" : "Phụ huynh"}</div></div><button class="btn sm" data-pin="${u.id}" data-n="${esc(u.name)}" data-r="${u.role}">Đổi PIN</button></div>`).join("");
 }
 function renderAccounts(el, users) {
   el.innerHTML = accountsHtml(users);
-  $$("[data-pin]", el).forEach((b) => (b.onclick = () => pinSheet(b.dataset.pin, b.dataset.n)));
+  $$("[data-pin]", el).forEach((b) => (b.onclick = () => pinSheet(b.dataset.pin, b.dataset.n, b.dataset.r)));
 }
 async function loadAccounts(force = false) {
   const el = $("#acc"); if (!el) return;
@@ -791,10 +793,11 @@ async function loadAccounts(force = false) {
     if (cur) renderAccounts(cur, users);
   } catch (e) { if (!S.accounts) toast(e.message, 1); }
 }
-function pinSheet(uid, name) {
-  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Đổi PIN · ${esc(name)}</h3><p>4 chữ số.</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div><div class="field"><input class="inp" id="np" inputmode="numeric" maxlength="4" pattern="\\d*" placeholder="PIN mới" style="font-size:22px;letter-spacing:.4em;text-align:center"></div><div class="foot"><button class="btn" data-close>Huỷ</button><button class="btn pri" id="sp">Lưu PIN</button></div>`);
+function pinSheet(uid, name, role) {
+  const adm = role === "admin", max = adm ? 8 : 4;
+  sheet(`<div class="grab"></div><div class="sheet-h"><div class="t"><h3>Đổi PIN · ${esc(name)}</h3><p>${adm ? "4 đến 8 chữ số, nên đặt từ 6 số." : "4 chữ số."}</p></div><button class="btn ghost icon" type="button" data-close aria-label="Đóng">${I.x}</button></div><div class="field"><input class="inp" id="np" inputmode="numeric" maxlength="${max}" pattern="\\d*" placeholder="PIN mới" autocomplete="off" style="font-size:22px;letter-spacing:.4em;text-align:center"></div><div class="foot"><button class="btn" data-close>Huỷ</button><button class="btn pri" id="sp">Lưu PIN</button></div>`);
   $$("[data-close]", $("#sheet")).forEach((b) => (b.onclick = closeSheet));
-  $("#sp").onclick = () => { const v = $("#np").value; if (!/^\d{4}$/.test(v)) return toast("PIN gồm đúng 4 chữ số", 1); act($("#sp"), async () => { await api("/pin", { body: { uid, pin: v } }); closeSheet(); }, "Đã đổi PIN").catch(() => {}); };
+  $("#sp").onclick = () => { const v = $("#np").value; if (!(adm ? /^\d{4,8}$/ : /^\d{4}$/).test(v)) return toast(adm ? "PIN gồm 4 đến 8 chữ số" : "PIN gồm đúng 4 chữ số", 1); act($("#sp"), async () => { await api("/pin", { body: { uid, pin: v } }); closeSheet(); }, "Đã đổi PIN").catch(() => {}); };
 }
 
 /* ---------- Thông báo (admin): mọi thao tác của Ba Mẹ ---------- */

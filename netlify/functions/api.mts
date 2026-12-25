@@ -74,6 +74,8 @@ async function parseTarget(t: any): Promise<Target> {
   throw new Http(400, "Chưa chọn thiết bị/người")
 }
 
+const RULE_KIND: Record<string, string> = { reboot: "khởi động lại router", wifi: "tắt WiFi theo giờ", block: "giờ nghỉ", quota: "giới hạn giờ" }
+const ruleLabel = (r: Rule) => `"${r.name || RULE_KIND[r.type] || r.type}" (${RULE_KIND[r.type] || r.type})`
 async function cleanRule(b: any, all: number[]): Promise<Rule> {
   const days = Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter((d: number) => d >= 0 && d <= 6))] : []
   const base: Rule = {
@@ -222,8 +224,10 @@ async function handle(req: Request): Promise<Response> {
     if (path === "/health") {
       if (url.searchParams.get("by") === "watchdog") await pingWatchdog()
       const h = await healthStatus()
+      // Ai cũng gọi được đường này (watchdog cần mã 200/503), nên phần cấu hình chỉ trả cho quản trị đã đăng nhập.
+      const adm = (await readSession(req).catch(() => null))?.role === "admin"
       return json(
-        { ...h, ruijie: !!(envGet("RUIJIE_USER") && envGet("RUIJIE_PASS")), users: !!envGet("APP_USERS"), secret: !!envGet("APP_SECRET") },
+        adm ? { ...h, ruijie: !!(envGet("RUIJIE_USER") && envGet("RUIJIE_PASS")), users: !!envGet("APP_USERS"), secret: !!envGet("APP_SECRET") } : { ok: h.ok, tickAgeMin: h.tickAgeMin, watchdogAgeMin: h.watchdogAgeMin },
         h.ok ? 200 : 503,
       )
     }
@@ -277,6 +281,9 @@ async function handle(req: Request): Promise<Response> {
     const ip = req.headers.get("cf-connecting-ip") ?? "?"
     const dev = (req.headers.get("user-agent") ?? "").slice(0, 120)
     const L = (items: LogItem[]) => addLog(items.map((i) => ({ ip, dev, ...i, role: s.role })))
+    // Nhật ký hoạt động là thứ Ba Mẹ cũng đọc. Việc liên quan WiFi riêng / máy IoT (thứ bị giấu với Ba Mẹ) không ghi vào đây;
+    // không xác định được thì cũng không ghi, để không lộ nhầm. Mọi yêu cầu vẫn nằm trong sổ kiểm toán riêng của quản trị.
+    const shownToAll = (visible: () => Promise<boolean>) => visible().catch(() => false)
     const parent = s.role !== "admin"
 
     // Ba Mẹ không được đụng vào thiết bị / WiFi IoT
@@ -401,7 +408,7 @@ async function handle(req: Request): Promise<Response> {
     if (path === "/cam/log" && m === "POST") {
       const text = String(body.text || "").trim().slice(0, 160)
       if (!text) throw new Http(400, "Thiếu nội dung nhật ký")
-      await L([{ t: Date.now(), ok: true, by: s.name, text }])
+      await L([{ t: Date.now(), ok: true, by: s.name, text: `[Camera] ${text}` }])
       return json({ ok: true })
     }
 
@@ -581,30 +588,38 @@ async function handle(req: Request): Promise<Response> {
       }
       if (!cur.custom && !cur.owner) delete meta[mac]
       await saveMeta(meta)
+      if (await shownToAll(() => hideCtx().then((h) => !h.mac(mac))))
+        await L([{ t: Date.now(), ok: true, by: s.name, text: `Sửa thiết bị ${cur.custom || mac}${"name" in body ? " (đổi tên)" : ""}${"owner" in body ? (body.owner ? " (gán cho người dùng)" : " (bỏ gán)") : ""}` }])
       return json({ ok: true })
     }
 
     if (path === "/people" && m === "POST") {
       const name = String(body.name || "").trim().slice(0, 30)
       if (!name) throw new Http(400, "Nhập tên")
+      let renamed = false
       const p = await mutate((st) => {
         const ex = st.people.find((x) => x.id === body.id)
         if (ex) {
           ex.name = name
+          renamed = true
           return ex
         }
         const np = { id: uid(), name, color: st.people.length % 6 }
         st.people.push(np)
         return np
       })
+      await L([{ t: Date.now(), ok: true, by: s.name, text: renamed ? `Đổi tên người dùng thành ${name}` : `Thêm người dùng ${name}` }])
       return json({ ok: true, person: p })
     }
     const pm = path.match(/^\/people\/([\w-]+)$/)
     if (pm && m === "DELETE") {
+      let gone = ""
       await mutate((st) => {
+        gone = st.people.find((p) => p.id === pm[1])?.name || ""
         st.people = st.people.filter((p) => p.id !== pm[1])
         st.rules = st.rules.filter((r) => !(r.target?.kind === "person" && r.target.id === pm[1]))
       })
+      if (gone) await L([{ t: Date.now(), ok: true, by: s.name, text: `Xoá người dùng ${gone} và các lịch của người này` }])
       const meta = await loadMeta()
       for (const k of Object.keys(meta)) if (meta[k].owner === pm[1]) delete meta[k].owner
       await saveMeta(meta)
@@ -617,24 +632,29 @@ async function handle(req: Request): Promise<Response> {
       await guardRule(rule)
       const old = parent ? (await loadState()).rules.find((r) => r.id === rule.id) : null
       if (old) await guardRule(old)
+      let edited = false
       await mutate((st) => {
         const i = st.rules.findIndex((r) => r.id === rule.id)
-        if (i >= 0) st.rules[i] = rule
+        if (i >= 0) { st.rules[i] = rule; edited = true }
         else st.rules.push(rule)
       })
+      if (await shownToAll(() => hideCtx().then((h) => h.rule(rule)))) await L([{ t: Date.now(), ok: true, by: s.name, text: `${edited ? "Sửa" : "Thêm"} lịch ${ruleLabel(rule)}` }])
       return json({ ok: true, rule })
     }
     const rm = path.match(/^\/rules\/([\w-]+)(\/toggle)?$/)
     if (rm) {
       const old = parent ? (await loadState()).rules.find((r) => r.id === rm[1]) : null
       if (old) await guardRule(old)
+      let did = "", touched: Rule | null = null
       await mutate((st) => {
         const r = st.rules.find((x) => x.id === rm[1])
         if (!r) throw new Http(404, "Không tìm thấy lịch")
-        if (m === "DELETE") st.rules = st.rules.filter((x) => x.id !== rm[1])
-        else if (rm[2] && m === "POST") r.enabled = !r.enabled
+        touched = { ...r }
+        if (m === "DELETE") { st.rules = st.rules.filter((x) => x.id !== rm[1]); did = `Xoá lịch ${ruleLabel(r)}` }
+        else if (rm[2] && m === "POST") { r.enabled = !r.enabled; did = `${r.enabled ? "Bật" : "Tắt"} lịch ${ruleLabel(r)}` }
         else throw new Http(405, "Không hỗ trợ")
       })
+      if (did && (await shownToAll(() => hideCtx().then((h) => h.rule(touched))))) await L([{ t: Date.now(), ok: true, by: s.name, text: did }])
       return json({ ok: true })
     }
 

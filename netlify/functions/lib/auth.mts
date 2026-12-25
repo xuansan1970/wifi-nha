@@ -3,7 +3,7 @@ import { bump, clearCount, envGet, getJSON, peek, setJSON } from "./store.mts"
 import { raise } from "./notify.mts"
 
 export type Role = "admin" | "parent"
-export type User = { id: string; name: string; role: Role; salt: string; hash: string }
+export type User = { id: string; name: string; role: Role; salt: string; hash: string; len?: number }
 export type Session = { uid: string; role: Role; name: string }
 
 const COOKIE = "wn_sess"
@@ -55,7 +55,8 @@ export async function loadUsers(): Promise<User[]> {
 export const PARENT_GROUP = "bame"
 export const publicUsers = async () => {
   const us = await loadUsers()
-  const out = us.filter((u) => u.role === "admin").map(({ id, name, role }) => ({ id, name, role }))
+  // len = số chữ số của PIN (chỉ lưu từ khi đổi PIN ở bản 25/12; chưa có thì là 4) để bàn phím biết lúc nào đủ số
+  const out: { id: string; name: string; role: Role; len?: number }[] = us.filter((u) => u.role === "admin").map(({ id, name, role, len }) => ({ id, name, role, len: len || 4 }))
   if (us.some((u) => u.role === "parent")) out.push({ id: PARENT_GROUP, name: "Ba Mẹ", role: "parent" })
   return out
 }
@@ -66,6 +67,9 @@ export async function setPin(uid: string, pin: string) {
   const users = await loadUsers()
   const u = users.find((x) => x.id === uid)
   if (!u) throw new Error("Không có tài khoản này")
+  // Ba Mẹ dùng chung một ô đăng nhập (PIN cho biết là ai) nên vẫn là 4 số; tài khoản quản trị đặt được 4–8 số.
+  if (u.role !== "admin" && pin.length !== 4) throw new Error("PIN của Ba Mẹ gồm đúng 4 chữ số")
+  u.len = pin.length
   u.salt = randomBytes(12).toString("base64url")
   u.hash = hashPin(pin, u.salt)
   await setJSON("users", users)
@@ -96,8 +100,18 @@ export const setCookie = (tok: string, role: Role) =>
   `${COOKIE}=${tok}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${TTL[role] / 1000}`
 export const clearCookie = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`
 
-// Chống dò PIN: mỗi (tài khoản + IP) sai 5 lần → khoá 15 phút; tổng theo tài khoản sai 20 lần → khoá 15 phút + báo email
+// Chống dò PIN:
+//  • mỗi (tài khoản + IP) sai 5 lần trong 15 phút → IP đó bị khoá 15 phút (như cũ);
+//  • máy lạ (IP chưa từng đăng nhập đúng tài khoản này trong 30 ngày) sai tổng cộng 20 lần trong 15 phút → khoá tài khoản với MÁY LẠ,
+//    lần đầu 15 phút, tái diễn trong 24 giờ thì 1 giờ, 4 giờ rồi 24 giờ, kèm email khẩn;
+//  • IP đã từng đăng nhập đúng (mạng nhà, máy người nhà) không bị khoá chung này và lần gõ nhầm của họ không tính vào tổng,
+//    nên người dò không khoá được người nhà ra ngoài.
 const WIN = 15 * 60000
+const DAY = 24 * 3600e3
+const KNOWN_MS = 30 * DAY
+const LOCK_STEPS = [WIN, 3600e3, 4 * 3600e3, DAY]
+type Known = Record<string, number>
+type Lock = { until: number; level: number }
 export async function login(uid: string, pin: string, ip = "?"): Promise<{ user?: User; error?: string }> {
   const users = await loadUsers()
   const group = uid === PARENT_GROUP ? users.filter((x) => x.role === "parent") : users.filter((x) => x.id === uid)
@@ -105,21 +119,42 @@ export async function login(uid: string, pin: string, ip = "?"): Promise<{ user?
   const bucket = uid === PARENT_GROUP || group.every((x) => x.role === "parent") ? PARENT_GROUP : uid
   const kIp = `pin-ip-${bucket}-${ip}`
   const kAll = `pin-all-${bucket}`
-  const [ci, ca] = await Promise.all([peek(kIp, WIN), peek(kAll, WIN)])
-  if (ci.n >= 5 || ca.n >= 20) {
-    const left = Math.ceil((Math.max(ci.n >= 5 ? ci.start : 0, ca.n >= 20 ? ca.start : 0) + WIN - Date.now()) / 60000)
-    return { error: `Sai quá nhiều lần, thử lại sau ${Math.max(1, left)} phút` }
+  const kKnown = `pin-known-${bucket}`
+  const kLock = `pin-lock-${bucket}`
+  const now = Date.now()
+  const [ci, known, lock] = await Promise.all([peek(kIp, WIN), getJSON<Known>(kKnown, {}), getJSON<Lock | null>(kLock, null)])
+  const isKnown = (known[ip] || 0) > now - KNOWN_MS
+  if (ci.n >= 5) return { error: `Sai quá nhiều lần, thử lại sau ${Math.max(1, Math.ceil((ci.start + WIN - now) / 60000))} phút` }
+  if (!isKnown && lock && lock.until > now) {
+    const left = Math.ceil((lock.until - now) / 60000)
+    return { error: `Tài khoản đang tạm khoá với máy lạ vì có người nhập sai nhiều lần. Thử lại sau ${left >= 120 ? Math.round(left / 60) + " giờ" : Math.max(1, left) + " phút"}, hoặc mở bằng Face ID.` }
   }
   for (const u of group) {
     const a = Buffer.from(hashPin(String(pin), u.salt))
     const b = Buffer.from(u.hash)
     if (a.length === b.length && timingSafeEqual(a, b)) {
       if (ci.n) await clearCount(kIp)
+      if ((known[ip] || 0) < now - DAY) {
+        const next: Known = { ...known, [ip]: now }
+        const keep = Object.entries(next).filter(([, t]) => t > now - KNOWN_MS).sort((x, y) => y[1] - x[1]).slice(0, 40)
+        await setJSON(kKnown, Object.fromEntries(keep))
+      }
       return { user: u }
     }
   }
-  const [ni, na] = await Promise.all([bump(kIp, WIN), bump(kAll, WIN)])
-  if (na.n === 20)
-    await raise(kAll, "Có người đang dò PIN WiFi Nhà", `Tài khoản "${bucket}" bị nhập sai PIN 20 lần trong 15 phút (lần gần nhất từ IP ${ip}). Đã khoá đăng nhập tài khoản này 15 phút.`, 6 * 3600e3, true)
+  const ni = await bump(kIp, WIN)
+  if (!isKnown) {
+    const na = await bump(kAll, WIN)
+    if (na.n >= 20) {
+      // Mức khoá tăng khi bị dò lại trong vòng 24 giờ kể từ lúc khoá trước hết hạn; yên 24 giờ thì về mức đầu.
+      const esc = { n: lock && now - lock.until < DAY ? lock.level + 1 : 1 }
+      const ms = LOCK_STEPS[Math.min(esc.n, LOCK_STEPS.length) - 1]
+      await setJSON(kLock, { until: now + ms, level: esc.n } satisfies Lock)
+      await clearCount(kAll)
+      const span = ms >= 3600e3 ? `${Math.round(ms / 3600e3)} giờ` : `${Math.round(ms / 60000)} phút`
+      await raise(`${kAll}-${esc.n}`, "KHẨN: có người đang dò PIN WiFi Nhà", `Tài khoản "${bucket}" bị máy lạ nhập sai PIN 20 lần trong 15 phút (lần gần nhất từ IP ${ip}). Đã khoá đăng nhập tài khoản này với máy lạ ${span}; máy người nhà đã từng đăng nhập và Face ID vẫn dùng bình thường. Nếu không phải người nhà, hãy đổi PIN dài hơn.`, 0, true)
+      return { error: `Sai quá nhiều lần — tài khoản tạm khoá với máy lạ ${span}` }
+    }
+  }
   return { error: ni.n >= 5 ? "Sai 5 lần — khoá 15 phút" : `Sai mã PIN (còn ${5 - ni.n} lần thử)` }
 }
