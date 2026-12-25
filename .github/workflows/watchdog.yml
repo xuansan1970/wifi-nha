@@ -1,10 +1,11 @@
 name: watchdog
 # (v2)
-# Kiểm tra độc lập (ngoài Cloudflare) mỗi ~15 phút: nếu bộ chạy lịch ngừng hoặc app không phản hồi thì job thất bại
+# Kiểm tra độc lập (ngoài Cloudflare) mỗi ~30 phút: nếu bộ chạy lịch ngừng hoặc app không phản hồi thì job thất bại
 # → GitHub gửi email báo lỗi workflow tới chủ repo. Lưu ý: GitHub tự tắt workflow theo lịch sau 60 ngày repo không có hoạt động.
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    # 30 phút một lần (khoảng 1.440 phút chạy mỗi tháng): vừa hạn mức miễn phí 2.000 phút khi kho mã chuyển sang riêng tư
+    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       url:
